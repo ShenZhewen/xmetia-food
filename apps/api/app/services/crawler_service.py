@@ -25,6 +25,11 @@ from app.models.recipe import (
     RecipeIngredient,
     RecipeStep,
 )
+from app.services.ingredient_catalog import (
+    COMPOUND_INGREDIENT_SPLITS,
+    find_missing_step_seasonings,
+    lookup_ingredient_spec,
+)
 from app.services.media_service import MediaService
 
 logger = logging.getLogger("xmetai.crawler")
@@ -188,8 +193,8 @@ def _parse_amount_parts(amount_text: str) -> tuple[Decimal | None, str | None]:
     return qty, unit
 
 
-def _split_ingredient_entry(raw: Any) -> tuple[str, str, str]:
-    """Return (name, amount_text, section) cleanly without duplicating amount into name."""
+def _split_ingredient_entry(raw: Any) -> list[tuple[str, str, str]]:
+    """Split compound ingredients (e.g. 葱姜蒜) and separate name/amount/section cleanly."""
     if isinstance(raw, dict):
         name = str(raw.get("name") or "").strip()
         amount = str(raw.get("amount") or "").strip()
@@ -203,8 +208,19 @@ def _split_ingredient_entry(raw: Any) -> tuple[str, str, str]:
             name, amount = m.group(1).strip(), m.group(2).strip()
         else:
             name, amount = text, ""
-    section = "seasoning" if any(k in name for k in SEASONING_KEYWORDS) else "main"
-    return name, amount, section
+    if not name:
+        return []
+
+    # Immediately split compound names like 葱姜蒜 -> 小葱, 姜, 大蒜 at crawl time
+    if name in COMPOUND_INGREDIENT_SPLITS:
+        return [(sub, amount, "seasoning") for sub in COMPOUND_INGREDIENT_SPLITS[name]]
+
+    spec = lookup_ingredient_spec(name)
+    if spec and spec.category in ("调味", "香辛料"):
+        section = "seasoning"
+    else:
+        section = "seasoning" if any(k in name for k in SEASONING_KEYWORDS) else "main"
+    return [(name, amount, section)]
 def _parse_iso_minutes(value: Any) -> int:
     text = str(value or "")
     hours = re.search(r"(\d+)H", text)
@@ -363,11 +379,20 @@ class CrawlerService:
 
         name = str(schema.get("name") or "").strip()
         raw_ingredients = [x for x in (schema.get("recipeIngredient") or []) if x]
-        parsed_ingredients = [_split_ingredient_entry(x) for x in raw_ingredients]
-        parsed_ingredients = [x for x in parsed_ingredients if x[0]]
+        parsed_ingredients: list[tuple[str, str, str]] = []
+        for entry in raw_ingredients:
+            parsed_ingredients.extend(_split_ingredient_entry(entry))
         steps_with_imgs = _parse_instructions_with_images(schema.get("recipeInstructions"), final_url)
         if not name or len(parsed_ingredients) < 2 or len(steps_with_imgs) < 2:
             return {"status": "skipped", "reason": "incomplete_recipe_fields", "url": url}
+
+        # Backfill any core seasonings mentioned in steps but omitted in source prep list
+        missing_seas = find_missing_step_seasonings(
+            [s[0] for s in steps_with_imgs],
+            [x[0] for x in parsed_ingredients],
+        )
+        for m_name in missing_seas:
+            parsed_ingredients.append((m_name, "", "seasoning"))
 
         source = await self._ensure_source(domain, f"{parsed.scheme}://{domain}")
         content_hash = hashlib.sha256(html.encode("utf-8", errors="ignore")).hexdigest()
@@ -449,29 +474,33 @@ class CrawlerService:
         section_pos = {"main": 0, "seasoning": 0}
         for ing_name, ing_amt, section in parsed_ingredients:
             section_pos[section] += 1
+            spec = lookup_ingredient_spec(ing_name)
+            canon_name = spec.canonical_name if spec else ing_name[:100]
             ing_obj = (
                 await self.db.execute(
-                    select(Ingredient).where(Ingredient.canonical_name == ing_name[:100])
+                    select(Ingredient).where(Ingredient.canonical_name == canon_name)
                 )
             ).scalar_one_or_none()
             if ing_obj is None:
                 ing_obj = Ingredient(
-                    canonical_name=ing_name[:100],
-                    category="调味" if section == "seasoning" else "主料",
+                    canonical_name=canon_name,
+                    category=(spec.category if spec else ("调味" if section == "seasoning" else "主料")),
                 )
                 self.db.add(ing_obj)
                 await self.db.flush()
             qty, unit = _parse_amount_parts(ing_amt)
+            ref_note = spec.reference_guide if (spec and not qty) else None
             self.db.add(
                 RecipeIngredient(
                     recipe_id=recipe.id,
                     ingredient_id=ing_obj.id,
                     section=section,
                     raw_name=ing_name[:120],
-                    normalized_name=ing_name[:120].lower(),
+                    normalized_name=canon_name.lower(),
                     amount_text=ing_amt[:80],
                     quantity=qty,
                     unit=unit,
+                    note=ref_note[:160] if ref_note else None,
                     position=section_pos[section],
                 )
             )

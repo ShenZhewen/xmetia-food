@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from app.services.crawler_service import extract_schema_org_recipe
+from app.services.crawler_service import (
+    _split_ingredient_entry,
+    extract_douguo_html_recipe,
+    extract_schema_org_recipe,
+)
+from app.services.ingredient_catalog import find_missing_step_seasonings
 from app.services.qa_service import compute_overall_score, validate_qa_output
 
 
@@ -64,3 +69,56 @@ def test_extract_schema_org_recipe_from_html() -> None:
     assert parsed is not None
     assert parsed["name"] == "清炒西兰花"
     assert len(parsed["recipeIngredient"]) == 2
+
+
+def test_crawler_splits_compound_ingredients_and_catches_missing_step_seasonings() -> None:
+    split = _split_ingredient_entry({"name": "葱姜蒜", "amount": "适量"})
+    assert [x[0] for x in split] == ["小葱", "姜", "大蒜"]
+    assert all(x[2] == "seasoning" for x in split)
+
+    single = _split_ingredient_entry({"name": "螺蛳", "amount": "1斤"})
+    assert single == [("螺蛳", "1斤", "main")]
+
+    missing = find_missing_step_seasonings(
+        ["大火爆炒螺蛳，加1调羹六月鲜酱油、3调羹料酒翻炒。"],
+        ["螺蛳", "小葱", "姜", "大蒜"],
+    )
+    assert "生抽" in missing
+    assert "料酒" in missing
+
+    # QA validator must reject compound names, pure 适量, missing seasonings, and 全国流传
+    qa_issues = validate_qa_output(
+        ["大火爆炒螺蛳 2 分钟，加 15 毫升料酒。"],
+        {
+            "ingredients": [{"name": "螺蛳", "quantity": 500, "unit": "克", "amount_text": "500克"}],
+            "seasonings": [{"name": "葱姜蒜", "quantity": None, "unit": None, "amount_text": "适量"}],
+            "steps": [{"instruction": "大火爆炒螺蛳 2 分钟，加 15 毫升料酒至出香", "heat": "大火", "duration_seconds": [90, 150], "method": "炒"}],
+            "region": {"province": "全国", "city": "全国流传", "latitude": 35.8, "longitude": 104.1},
+        },
+    )
+    assert any("葱姜蒜" in i for i in qa_issues)
+    assert any("适量" in i for i in qa_issues)
+    assert any("料酒" in i for i in qa_issues)
+    assert any("全国" in i for i in qa_issues)
+
+
+def test_extract_douguo_html_keeps_name_and_amount_separated() -> None:
+    html = """
+    <html><body>
+      <h1>酱爆螺蛳</h1>
+      <table class="retamr">
+        <tr>
+          <td><span class="scname">螺蛳</span><span class="right scnum">1斤</span></td>
+          <td><span class="scname">郫县豆瓣</span><span class="right scnum">2调羹</span></td>
+        </tr>
+      </table>
+      <div class="stepcont"><div class="stepinfo"><p>步骤1</p>清洗螺蛳 10 分钟</div></div></div>
+      <div class="stepcont"><div class="stepinfo"><p>步骤2</p>大火爆炒 3 分钟</div></div></div>
+    </body></html>
+    """
+    parsed = extract_douguo_html_recipe(html, "https://www.douguo.com/cookbook/1.html")
+    assert parsed is not None
+    assert parsed["recipeIngredient"] == [
+        {"name": "螺蛳", "amount": "1斤"},
+        {"name": "郫县豆瓣", "amount": "2调羹"},
+    ]

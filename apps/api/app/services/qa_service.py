@@ -205,6 +205,14 @@ def validate_qa_output(
         if missing:
             issues.append(f"步骤中提到了以下调料，但备料清单遗漏：{', '.join(missing)}")
 
+    # Reject generic "全国 / 全国流传" region labels
+    reg = ai_result.get("region")
+    if isinstance(reg, dict):
+        prov = str(reg.get("province") or "")
+        city = str(reg.get("city") or "")
+        if "全国" in prov or "全国" in city:
+            issues.append("region 不能写“全国”或“全国流传”，请给出具体省份或文化风味片区（如 江南/川渝/岭南/华北）")
+
     return issues
 
 
