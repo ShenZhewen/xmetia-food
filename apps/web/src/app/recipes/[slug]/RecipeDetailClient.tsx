@@ -11,6 +11,27 @@ const HEAT_BADGE: Record<string, { label: string; style: string }> = {
   high: { label: "🔥 中大火 / 大火", style: "bg-red-50 text-red-800 border-red-200" },
 };
 
+function formatSourceLabel(sourceCode: string | null, referenceUrl: string | null): string {
+  const code = (sourceCode || "").toLowerCase();
+  if (code.includes("douguo")) return "豆果美食";
+  if (code.includes("tiantiancaipu")) return "天天菜谱";
+  if (code.includes("xiachufang")) return "下厨房";
+  if (code.includes("epicurious")) return "Epicurious";
+  if (code.includes("bonappetit")) return "Bon Appétit";
+  if (code === "curated") return "灶见编辑部精选";
+  if (referenceUrl) {
+    try {
+      const host = new URL(referenceUrl).hostname.replace(/^www\./, "");
+      if (host.includes("douguo")) return "豆果美食";
+      if (host.includes("xiachufang")) return "下厨房";
+      return host;
+    } catch {
+      return sourceCode || "公开菜谱整理";
+    }
+  }
+  return sourceCode || "灶见编辑部精选";
+}
+
 function splitCriterion(instruction: string): { main: string; criterion: string | null } {
   const match = instruction.match(/[（(]判据[：:]\s*([^）)]+)[）)]\s*$/);
   if (!match) return { main: instruction, criterion: null };
@@ -137,6 +158,9 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                     📍 {recipe.location.province} · {recipe.location.city}
                   </span>
                 )}
+                <span className="rounded-full border border-[#dfd6c5] bg-paper px-3 py-0.5 text-ink-muted">
+                  来源：{formatSourceLabel(recipe.source_code, recipe.reference_url)}
+                </span>
               </div>
 
               <h1 className="font-serif text-3xl font-bold text-ink sm:text-4xl">
@@ -380,6 +404,29 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
               </ul>
             </div>
           )}
+
+          {/* Source Attribution Card */}
+          <div className="rounded-2xl border border-[#e5dccb] bg-paper/80 px-5 py-4 text-xs text-ink-muted">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <strong className="text-ink">内容来源：</strong>
+                <span>{formatSourceLabel(recipe.source_code, recipe.reference_url)}</span>
+              </div>
+              {recipe.reference_url && (
+                <a
+                  href={recipe.reference_url}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="font-medium text-forest hover:underline"
+                >
+                  查看原始出处 ↗
+                </a>
+              )}
+            </div>
+            <p className="mt-1.5 leading-relaxed opacity-85">
+              原始菜谱与实拍图片归原作者及来源站点所有；步骤经「灶见」结构化整理与 DeepSeek 火候/安全质检，仅供家庭烹饪参考。
+            </p>
+          </div>
         </div>
       </div>
     </div>
