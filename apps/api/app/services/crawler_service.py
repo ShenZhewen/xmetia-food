@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import html as html_lib
 import json
 import logging
 import re
@@ -40,7 +41,83 @@ STEP_IMG_RE = re.compile(
     r'<img[^>]+(?:data-original|data-src|src)=["\']([^"\']+)["\'][^>]*>',
     re.IGNORECASE,
 )
+TAG_STRIP_RE = re.compile(r"<[^>]+>")
 CAPTCHA_MARKERS = ("captcha", "verify you are human", "geetest", "验证码", "人机验证")
+
+
+def _clean_html_text(fragment: str) -> str:
+    return re.sub(r"\s+", " ", html_lib.unescape(TAG_STRIP_RE.sub(" ", fragment))).strip()
+
+
+def extract_douguo_html_recipe(html: str, base_url: str = "") -> dict[str, Any] | None:
+    """Fallback HTML DOM parser for douguo.com recipe pages (with real cover & step photos)."""
+    h1_match = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S | re.I)
+    if not h1_match:
+        return None
+    name = _clean_html_text(h1_match.group(1))
+    if not name:
+        return None
+
+    # Cover image: banner img or data-origin (ignore cookno.jpg placeholder)
+    cover_url: str | None = None
+    banner_match = re.search(r'id=["\']banner["\'][^>]*>(.*?)</div>', html, re.S | re.I)
+    if banner_match:
+        for attr in (r'data-origin=["\']([^"\']+)["\']', r'src=["\']([^"\']+)["\']'):
+            m = re.search(attr, banner_match.group(1), re.I)
+            if m and "cookno.jpg" not in m.group(1):
+                cover_url = urljoin(base_url, m.group(1).strip())
+                break
+    if not cover_url:
+        og = OG_IMAGE_RE.search(html)
+        if og and "cookno.jpg" not in og.group(1):
+            cover_url = urljoin(base_url, og.group(1).strip())
+
+    # Ingredients from <table class="retamr">
+    ingredients: list[str] = []
+    table_match = re.search(r'<table[^>]*class=["\'][^"\']*retamr[^"\']*["\'][^>]*>(.*?)</table>', html, re.S | re.I)
+    if table_match:
+        for td in re.findall(r"<td[^>]*>(.*?)</td>", table_match.group(1), re.S | re.I):
+            name_m = re.search(r'class=["\'][^"\']*scname[^"\']*["\'][^>]*>(.*?)</span>', td, re.S | re.I)
+            num_m = re.search(r'class=["\'][^"\']*scnum[^"\']*["\'][^>]*>(.*?)</span>', td, re.S | re.I)
+            ing_name = _clean_html_text(name_m.group(1)) if name_m else ""
+            ing_amt = _clean_html_text(num_m.group(1)) if num_m else ""
+            if ing_name:
+                ingredients.append(f"{ing_name} {ing_amt}".strip())
+
+    # Steps & step images from <div class="stepcont ...">
+    instructions: list[dict[str, Any]] = []
+    for block in re.findall(
+        r'<div[^>]*class=["\'][^"\']*stepcont[^"\']*["\'][^>]*>(.*?)</div>\s*</div>',
+        html,
+        re.S | re.I,
+    ):
+        info_m = re.search(r'<div[^>]*class=["\'][^"\']*stepinfo[^"\']*["\'][^>]*>(.*)', block, re.S | re.I)
+        if not info_m:
+            continue
+        raw_info = re.sub(r"<p[^>]*>\s*步骤\s*\d+\s*</p>", "", info_m.group(1), flags=re.S | re.I)
+        text = _clean_html_text(raw_info)
+        if not text:
+            continue
+        step_img: str | None = None
+        for attr in (r'data-origin=["\']([^"\']+)["\']', r'data-original=["\']([^"\']+)["\']', r'<img[^>]+src=["\']([^"\']+)["\']'):
+            im = re.search(attr, block, re.I)
+            if im and "cookno.jpg" not in im.group(1):
+                step_img = urljoin(base_url, im.group(1).strip())
+                break
+        instructions.append({"text": text, "image": step_img})
+
+    if len(ingredients) < 2 or len(instructions) < 2:
+        return None
+
+    desc_m = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)["\']', html, re.I)
+    return {
+        "name": name,
+        "description": html_lib.unescape(desc_m.group(1)).strip() if desc_m else f"{name}的家常做法。",
+        "recipeCuisine": "家常菜",
+        "image": cover_url,
+        "recipeIngredient": ingredients,
+        "recipeInstructions": instructions,
+    }
 DOMESTIC_DOMAINS = (
     "douguo.com",
     "tiantiancaipu.com",
@@ -243,11 +320,11 @@ class CrawlerService:
             return {"status": "skipped", "reason": "captcha_or_bot_gate", "url": url}
 
         await self._reset_domain_circuit(domain)
-        schema = extract_schema_org_recipe(html)
-        if not schema:
-            return {"status": "skipped", "reason": "no_recipe_json_ld", "url": url}
-
         final_url = str(resp.url)
+        schema = extract_schema_org_recipe(html) or extract_douguo_html_recipe(html, final_url)
+        if not schema:
+            return {"status": "skipped", "reason": "no_recipe_data", "url": url}
+
         name = str(schema.get("name") or "").strip()
         ingredients = [str(x).strip() for x in (schema.get("recipeIngredient") or []) if str(x).strip()]
         steps_with_imgs = _parse_instructions_with_images(schema.get("recipeInstructions"), final_url)
