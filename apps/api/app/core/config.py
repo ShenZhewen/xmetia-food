@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     crawler_user_agent: str = "XMetaiFoodBot/2.0 (+https://github.com/ShenZhewen/xmetia-food)"
     crawler_timeout_seconds: int = 20
     crawler_default_delay_seconds: float = 1.5
+    crawl_proxy_domestic: str = ""
+    crawl_proxy_overseas: str = ""
     local_ingestion_root: str = ""
 
     @property

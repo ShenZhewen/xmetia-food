@@ -153,7 +153,13 @@ def validate_qa_output(
     return issues
 
 
-def compute_overall_score(ai_result: dict[str, Any], step_count: int, ing_count: int) -> float:
+def compute_overall_score(
+    ai_result: dict[str, Any],
+    step_count: int,
+    ing_count: int,
+    *,
+    has_cover_image: bool = True,
+) -> float:
     scores = ai_result.get("scores") or {}
     numeric = [
         float(scores[k])
@@ -165,6 +171,8 @@ def compute_overall_score(ai_result: dict[str, Any], step_count: int, ing_count:
         base -= 10
     if ing_count < 2:
         base -= 10
+    if not has_cover_image:
+        base -= 4
     return round(max(0.0, min(100.0, base)), 2)
 
 
@@ -295,7 +303,12 @@ class AiQaService:
                 "latency_ms": latency_ms,
             }
 
-        overall_score = compute_overall_score(ai_result, len(orig_steps), len(recipe.ingredients))
+        overall_score = compute_overall_score(
+            ai_result,
+            len(orig_steps),
+            len(recipe.ingredients),
+            has_cover_image=recipe.cover_media_id is not None,
+        )
         verdict = "approve" if overall_score >= 82 else "needs_revision"
         rationale = str(ai_result.get("rationale") or f"DeepSeek 质检完成，综合分 {overall_score}")
 
@@ -321,7 +334,10 @@ class AiQaService:
                 )
             )
 
-            # Replace normalized recipe_steps cleanly (SSOT)
+            # Preserve existing per-step media_id when rewriting step instructions
+            existing_media_by_pos = {
+                s.position: s.media_id for s in recipe.steps if s.media_id is not None
+            }
             await self.db.execute(delete(RecipeStep).where(RecipeStep.recipe_id == recipe.id))
             for pos, st in enumerate(ai_result["steps"], start=1):
                 instr = str(st.get("instruction") or "").strip()
@@ -340,6 +356,7 @@ class AiQaService:
                         duration_seconds=dur_mid,
                         heat_level=heat_enum,
                         safety_note=str(st.get("safety_note") or "").strip() or None,
+                        media_id=existing_media_by_pos.get(pos),
                     )
                 )
 

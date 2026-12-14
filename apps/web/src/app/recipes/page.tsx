@@ -7,6 +7,13 @@ import type { Paginated, RecipeCard, StatsOverview } from "@/lib/types";
 
 const DIFFICULTIES = ["", "简单", "中等", "进阶"];
 
+const PLACEHOLDER_GRADIENTS = [
+  "from-[#dce8e0] via-[#edf3ec] to-[#f7f0e3]",
+  "from-[#f2dfd4] via-[#f7ebe2] to-[#f8f3ea]",
+  "from-[#e8e3cf] via-[#f3efe1] to-[#faf6ed]",
+  "from-[#dce6eb] via-[#ebf2f5] to-[#f6f3ec]",
+];
+
 export default function RecipesPage() {
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState("");
@@ -59,6 +66,9 @@ export default function RecipesPage() {
         <div>
           <p className="text-xs font-medium tracking-[0.18em] text-forest">CURATED LIBRARY</p>
           <h1 className="mt-1 font-serif text-3xl font-bold text-ink">全部菜谱</h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            每一道菜谱都包含结构化食材清单、保姆级火候与判据步骤。
+          </p>
         </div>
         <p className="text-sm text-ink-muted">
           共 <strong className="text-forest">{data?.total ?? "—"}</strong> 道已审核做法
@@ -150,55 +160,87 @@ export default function RecipesPage() {
       )}
 
       {loading ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className="paper-card h-56 animate-pulse p-5" />
+            <div key={idx} className="paper-card h-80 animate-pulse overflow-hidden" />
           ))}
         </div>
       ) : data && data.items.length > 0 ? (
         <>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {data.items.map((recipe) => (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {data.items.map((recipe, idx) => (
               <Link
                 key={recipe.id}
                 href={`/recipes/${recipe.slug}`}
-                className="paper-card group flex flex-col justify-between p-5 hover:-translate-y-0.5 hover:border-forest/50 hover:shadow-soft"
+                className="paper-card group flex flex-col overflow-hidden hover:-translate-y-1 hover:border-forest/50 hover:shadow-soft"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-paper-warm text-2xl">
-                      {recipe.icon}
-                    </span>
-                    <span className="rounded-full bg-forest-mist px-2.5 py-0.5 text-xs font-medium text-forest">
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-paper-warm">
+                  {recipe.cover_url ? (
+                    <img
+                      src={recipe.cover_url}
+                      alt={recipe.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div
+                      className={`flex h-full w-full flex-col items-center justify-center bg-gradient-to-br ${
+                        PLACEHOLDER_GRADIENTS[idx % PLACEHOLDER_GRADIENTS.length]
+                      }`}
+                    >
+                      <span className="text-5xl drop-shadow-sm transition duration-300 group-hover:scale-110">
+                        {recipe.icon}
+                      </span>
+                      <span className="mt-2 text-[11px] tracking-widest text-ink-muted/80">
+                        {recipe.cuisine}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="absolute left-3 top-3 flex items-center gap-1.5">
+                    <span className="rounded-full bg-forest/90 px-2.5 py-0.5 text-[11px] font-medium text-paper backdrop-blur-sm">
                       {recipe.cuisine}
                     </span>
-                  </div>
-                  <h2 className="mt-4 font-serif text-lg font-bold text-ink group-hover:text-forest">
-                    {recipe.name}
-                    {recipe.variant_name && recipe.variant_name !== "经典" && (
-                      <span className="ml-2 text-xs font-normal text-ink-muted">
-                        · {recipe.variant_name}
+                    {recipe.review_score >= 90 && (
+                      <span className="rounded-full bg-paper/90 px-2 py-0.5 text-[11px] font-semibold text-forest backdrop-blur-sm">
+                        ★ {recipe.review_score}
                       </span>
                     )}
-                  </h2>
-                  <p className="mt-1.5 line-clamp-2 text-sm text-ink-muted">{recipe.summary}</p>
+                  </div>
+                  <span className="absolute bottom-3 right-3 rounded-full bg-ink/75 px-2.5 py-0.5 text-[11px] text-paper backdrop-blur-sm">
+                    ⏱ {recipe.time_minutes} 分钟
+                  </span>
                 </div>
 
-                <div className="mt-4 space-y-2 border-t border-[#ece4d5] pt-3">
-                  <div className="flex items-center justify-between text-xs text-ink-muted">
-                    <span>⏱ {recipe.time_minutes} 分钟</span>
-                    <span>难度：{recipe.difficulty}</span>
-                    <span>{recipe.servings} 人份</span>
+                <div className="flex flex-1 flex-col justify-between p-5">
+                  <div>
+                    <h2 className="font-serif text-lg font-bold text-ink group-hover:text-forest">
+                      {recipe.name}
+                      {recipe.variant_name && recipe.variant_name !== "经典" && (
+                        <span className="ml-2 text-xs font-normal text-ink-muted">
+                          · {recipe.variant_name}
+                        </span>
+                      )}
+                    </h2>
+                    <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-ink-muted">
+                      {recipe.summary}
+                    </p>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {recipe.tags.slice(0, 4).map((t) => (
-                      <span
-                        key={t}
-                        className="rounded-md bg-paper-warm px-2 py-0.5 text-[11px] text-ink-muted"
-                      >
-                        #{t}
-                      </span>
-                    ))}
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#ece4d5] pt-3 text-xs text-ink-muted">
+                    <div className="flex flex-wrap gap-1.5">
+                      {recipe.tags.slice(0, 3).map((t) => (
+                        <span
+                          key={t}
+                          className="rounded-md bg-paper-warm px-2 py-0.5 text-[11px] text-ink-muted"
+                        >
+                          #{t}
+                        </span>
+                      ))}
+                    </div>
+                    <span>
+                      {recipe.difficulty} · {recipe.servings}人份
+                    </span>
                   </div>
                 </div>
               </Link>

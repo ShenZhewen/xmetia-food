@@ -5,17 +5,44 @@ import { useState } from "react";
 import { apiFetch } from "@/lib/api";
 import type { RecipeDetail } from "@/lib/types";
 
+const HEAT_BADGE: Record<string, { label: string; style: string }> = {
+  low: { label: "🔥 小火 / 中小火", style: "bg-amber-50 text-amber-800 border-amber-200" },
+  medium: { label: "🔥 中火", style: "bg-orange-50 text-orange-800 border-orange-200" },
+  high: { label: "🔥 中大火 / 大火", style: "bg-red-50 text-red-800 border-red-200" },
+};
+
+function splitCriterion(instruction: string): { main: string; criterion: string | null } {
+  const match = instruction.match(/[（(]判据[：:]\s*([^）)]+)[）)]\s*$/);
+  if (!match) return { main: instruction, criterion: null };
+  return {
+    main: instruction.slice(0, match.index).trim(),
+    criterion: match[1].trim(),
+  };
+}
+
+function formatDuration(seconds: number | null): string | null {
+  if (!seconds || seconds <= 0) return null;
+  if (seconds < 60) return `约 ${seconds} 秒`;
+  const mins = Math.round((seconds / 60) * 10) / 10;
+  return `约 ${mins} 分钟`;
+}
+
 export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
   const [servings, setServings] = useState(recipe.servings || 2);
   const [favorited, setFavorited] = useState(recipe.is_favorited);
+  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState("");
 
   const scale = servings / Math.max(1, recipe.servings || 2);
 
   function formatAmount(quantity: number | null, unit: string | null, raw: string): string {
-    if (quantity === null) return raw;
+    if (quantity === null) return raw || "适量";
     const scaled = Math.round(quantity * scale * 10) / 10;
     return `${scaled}${unit || ""}`;
+  }
+
+  function toggleChecked(key: string) {
+    setCheckedItems((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
   async function handleToggleFavorite() {
@@ -55,7 +82,7 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/recipes" className="text-sm text-forest hover:underline">
+        <Link href="/recipes" className="text-sm font-medium text-forest hover:underline">
           ← 返回全部菜谱
         </Link>
         <div className="flex items-center gap-2">
@@ -74,124 +101,281 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
         </div>
       )}
 
-      <section className="paper-card p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded-full bg-forest-mist px-3 py-0.5 font-medium text-forest">
-                {recipe.cuisine}
-              </span>
-              {recipe.location && recipe.location.precision !== "pending" && (
-                <span className="rounded-full bg-paper-warm px-3 py-0.5 text-ink-muted">
-                  📍 {recipe.location.province} · {recipe.location.city}
+      {/* Magazine Hero Header */}
+      <section className="paper-card overflow-hidden">
+        <div className="grid lg:grid-cols-12">
+          <div className="relative aspect-[16/10] bg-paper-warm lg:col-span-6 lg:aspect-auto lg:min-h-[340px]">
+            {recipe.cover_url ? (
+              <img
+                src={recipe.cover_url}
+                alt={recipe.name}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#dce8e0] via-[#eef3ec] to-[#f7f0e3] p-8">
+                <span className="text-7xl">{recipe.icon}</span>
+                <span className="mt-3 text-xs tracking-[0.2em] text-ink-muted">
+                  {recipe.cuisine} · 精选教程
                 </span>
-              )}
-              <span className="text-ink-muted">⏱ {recipe.time_minutes} 分钟</span>
-              <span className="text-ink-muted">难度：{recipe.difficulty}</span>
-            </div>
-            <h1 className="font-serif text-3xl font-bold text-ink">
-              {recipe.icon} {recipe.name}
-            </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-ink-muted">{recipe.summary}</p>
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 rounded-xl border border-[#e3dac8] bg-paper px-3 py-2 text-sm">
-            <span className="text-xs text-ink-muted">按人数换算：</span>
-            <button
-              type="button"
-              onClick={() => setServings((s) => Math.max(1, s - 1))}
-              className="h-7 w-7 rounded-full border border-[#d6ccb8] hover:border-forest"
-            >
-              -
-            </button>
-            <strong className="w-10 text-center font-serif">{servings} 人</strong>
-            <button
-              type="button"
-              onClick={() => setServings((s) => Math.min(12, s + 1))}
-              className="h-7 w-7 rounded-full border border-[#d6ccb8] hover:border-forest"
-            >
-              +
-            </button>
+          <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-6">
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="rounded-full bg-forest px-3 py-0.5 font-medium text-paper">
+                  {recipe.cuisine}
+                </span>
+                {recipe.review_score > 0 && (
+                  <span className="rounded-full bg-forest-mist px-2.5 py-0.5 font-semibold text-forest">
+                    DeepSeek 质检 {recipe.review_score} 分
+                  </span>
+                )}
+                {recipe.location && recipe.location.precision !== "pending" && (
+                  <span className="rounded-full bg-paper-warm px-3 py-0.5 text-ink-muted">
+                    📍 {recipe.location.province} · {recipe.location.city}
+                  </span>
+                )}
+              </div>
+
+              <h1 className="font-serif text-3xl font-bold text-ink sm:text-4xl">
+                {recipe.name}
+                {recipe.variant_name && recipe.variant_name !== "经典" && (
+                  <span className="ml-2 text-lg font-normal text-ink-muted">
+                    · {recipe.variant_name}
+                  </span>
+                )}
+              </h1>
+              <p className="text-sm leading-relaxed text-ink-muted">{recipe.summary}</p>
+
+              <div className="grid grid-cols-3 gap-3 rounded-2xl border border-[#e7dfd0] bg-paper p-3.5 text-center">
+                <div>
+                  <span className="block text-[11px] text-ink-muted">总耗时</span>
+                  <strong className="mt-0.5 block font-serif text-base text-forest">
+                    {recipe.time_minutes} 分钟
+                  </strong>
+                </div>
+                <div className="border-x border-[#e7dfd0]">
+                  <span className="block text-[11px] text-ink-muted">难度</span>
+                  <strong className="mt-0.5 block font-serif text-base text-forest">
+                    {recipe.difficulty}
+                  </strong>
+                </div>
+                <div>
+                  <span className="block text-[11px] text-ink-muted">标准份量</span>
+                  <strong className="mt-0.5 block font-serif text-base text-forest">
+                    {servings} 人份
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#ece4d5] pt-4">
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-xs text-ink-muted">按人数换算用量：</span>
+                <button
+                  type="button"
+                  onClick={() => setServings((s) => Math.max(1, s - 1))}
+                  className="h-7 w-7 rounded-full border border-[#d6ccb8] bg-paper hover:border-forest"
+                >
+                  -
+                </button>
+                <strong className="w-10 text-center font-serif">{servings} 人</strong>
+                <button
+                  type="button"
+                  onClick={() => setServings((s) => Math.min(12, s + 1))}
+                  className="h-7 w-7 rounded-full border border-[#d6ccb8] bg-paper hover:border-forest"
+                >
+                  +
+                </button>
+              </div>
+
+              {recipe.variants.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {recipe.variants.map((v) => (
+                    <Link
+                      key={v.id}
+                      href={`/recipes/${v.slug}`}
+                      className={`rounded-full px-3 py-1 text-xs transition ${
+                        v.slug === recipe.slug
+                          ? "bg-forest text-paper font-medium"
+                          : "bg-paper-warm text-ink hover:bg-forest-mist"
+                      }`}
+                    >
+                      {v.variant_name}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
-
-        {recipe.variants.length > 1 && (
-          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#ece4d5] pt-4">
-            <span className="text-xs text-ink-muted">已审核做法版本：</span>
-            {recipe.variants.map((v) => (
-              <Link
-                key={v.id}
-                href={`/recipes/${v.slug}`}
-                className={`rounded-full px-3 py-1 text-xs transition ${
-                  v.slug === recipe.slug
-                    ? "bg-forest text-paper font-medium"
-                    : "bg-paper-warm text-ink hover:bg-forest-mist"
-                }`}
-              >
-                {v.variant_name}（{v.time_minutes} 分钟）
-              </Link>
-            ))}
-          </div>
-        )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      {/* Main Content: Sticky Prep Checklist + Step-by-Step Guide */}
+      <div className="grid gap-8 lg:grid-cols-12">
         <aside className="space-y-6 lg:col-span-4">
-          <div className="paper-card p-5">
-            <h2 className="font-serif text-lg font-bold text-ink">主食材</h2>
-            <ul className="mt-3 divide-y divide-[#efe8da] text-sm">
-              {recipe.ingredients.map((item, idx) => (
-                <li key={idx} className="flex items-center justify-between py-2">
-                  <span>{item.name}</span>
-                  <span className="font-medium text-forest">
-                    {formatAmount(item.quantity, item.unit, item.amount)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <div className="paper-card p-5 lg:sticky lg:top-24">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-lg font-bold text-ink">备料清单</h2>
+              <span className="text-[11px] text-ink-muted">点击勾选已备好</span>
+            </div>
 
-          <div className="paper-card p-5">
-            <h2 className="font-serif text-lg font-bold text-ink">调味料</h2>
-            <ul className="mt-3 divide-y divide-[#efe8da] text-sm">
-              {recipe.seasonings.map((item, idx) => (
-                <li key={idx} className="flex items-center justify-between py-2">
-                  <span>{item.name}</span>
-                  <span className="text-ink-muted">
-                    {formatAmount(item.quantity, item.unit, item.amount)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-4">
+              <p className="text-xs font-semibold tracking-wider text-forest">主食材</p>
+              <ul className="mt-2 divide-y divide-[#efe8da] text-sm">
+                {recipe.ingredients.map((item, idx) => {
+                  const key = `m-${idx}`;
+                  const done = Boolean(checkedItems[key]);
+                  return (
+                    <li key={key}>
+                      <button
+                        type="button"
+                        onClick={() => toggleChecked(key)}
+                        className={`flex w-full items-center justify-between py-2.5 text-left transition ${
+                          done ? "text-ink-muted line-through opacity-60" : "text-ink"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span
+                            className={`flex h-4 w-4 items-center justify-center rounded border text-[10px] ${
+                              done
+                                ? "border-forest bg-forest text-paper"
+                                : "border-[#cbbda6] bg-paper"
+                            }`}
+                          >
+                            {done ? "✓" : ""}
+                          </span>
+                          {item.name}
+                        </span>
+                        <span className="font-medium text-forest">
+                          {formatAmount(item.quantity, item.unit, item.amount)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            {recipe.seasonings.length > 0 && (
+              <div className="mt-5 border-t border-[#e8e0d0] pt-4">
+                <p className="text-xs font-semibold tracking-wider text-forest">调味料</p>
+                <ul className="mt-2 divide-y divide-[#efe8da] text-sm">
+                  {recipe.seasonings.map((item, idx) => {
+                    const key = `s-${idx}`;
+                    const done = Boolean(checkedItems[key]);
+                    return (
+                      <li key={key}>
+                        <button
+                          type="button"
+                          onClick={() => toggleChecked(key)}
+                          className={`flex w-full items-center justify-between py-2 text-left transition ${
+                            done ? "text-ink-muted line-through opacity-60" : "text-ink"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span
+                              className={`flex h-4 w-4 items-center justify-center rounded border text-[10px] ${
+                                done
+                                  ? "border-forest bg-forest text-paper"
+                                  : "border-[#cbbda6] bg-paper"
+                              }`}
+                            >
+                              {done ? "✓" : ""}
+                            </span>
+                            {item.name}
+                          </span>
+                          <span className="text-ink-muted">
+                            {formatAmount(item.quantity, item.unit, item.amount)}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
           </div>
         </aside>
 
         <div className="space-y-6 lg:col-span-8">
-          <div className="paper-card p-6">
-            <h2 className="font-serif text-xl font-bold text-ink">详细步骤</h2>
-            <ol className="mt-4 space-y-4">
-              {recipe.steps.map((step) => (
-                <li key={step.position} className="flex gap-4">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-forest text-xs font-bold text-paper">
-                    {step.position}
-                  </span>
-                  <div className="space-y-1">
-                    <p className="text-sm leading-relaxed text-ink">{step.instruction}</p>
-                    {step.safety_note && (
-                      <p className="text-xs text-terracotta">⚠ {step.safety_note}</p>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-2xl font-bold text-ink">保姆级分步教程</h2>
+            <span className="text-xs text-ink-muted">共 {recipe.steps.length} 步</span>
           </div>
 
+          <ol className="space-y-5">
+            {recipe.steps.map((step) => {
+              const { main, criterion } = splitCriterion(step.instruction);
+              const heat = step.heat_level ? HEAT_BADGE[step.heat_level] : null;
+              const durText = formatDuration(step.duration_seconds);
+
+              return (
+                <li key={step.position} className="paper-card overflow-hidden p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#efe8da] pb-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-forest font-serif text-sm font-bold text-paper">
+                        {step.position}
+                      </span>
+                      <span className="text-sm font-semibold text-ink">第 {step.position} 步</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {heat && (
+                        <span className={`rounded-full border px-2.5 py-0.5 font-medium ${heat.style}`}>
+                          {heat.label}
+                        </span>
+                      )}
+                      {durText && (
+                        <span className="rounded-full bg-paper-warm px-2.5 py-0.5 text-ink-muted">
+                          ⏱ {durText}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="mt-4 text-[15px] leading-7 text-ink">{main}</p>
+
+                  {step.media_url && (
+                    <div className="mt-4 overflow-hidden rounded-xl border border-[#e6decb] bg-paper-warm">
+                      <img
+                        src={step.media_url}
+                        alt={`${recipe.name} 第 ${step.position} 步`}
+                        loading="lazy"
+                        className="aspect-[16/10] w-full object-cover"
+                      />
+                    </div>
+                  )}
+
+                  {criterion && (
+                    <div className="mt-4 rounded-xl border border-forest/20 bg-forest-mist/50 px-4 py-3 text-xs leading-relaxed text-forest">
+                      <strong className="mr-1.5">👁 完成判据：</strong>
+                      {criterion}
+                    </div>
+                  )}
+
+                  {step.safety_note && (
+                    <div className="mt-3 rounded-xl border border-terracotta/25 bg-terracotta-soft/60 px-4 py-2.5 text-xs leading-relaxed text-terracotta">
+                      <strong className="mr-1.5">⚠ 注意事项：</strong>
+                      {step.safety_note}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+
           {recipe.tips.length > 0 && (
-            <div className="paper-card border-forest/25 bg-forest-mist/40 p-6">
-              <h2 className="font-serif text-lg font-bold text-forest">火候与小贴士</h2>
-              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-ink">
+            <div className="paper-card border-forest/25 bg-forest-mist/35 p-6">
+              <h3 className="font-serif text-lg font-bold text-forest">防翻车指南与火候贴士</h3>
+              <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink">
                 {recipe.tips.map((tip, idx) => (
-                  <li key={idx}>{tip}</li>
+                  <li key={idx} className="flex gap-2">
+                    <span className="text-forest">•</span>
+                    <span>{tip}</span>
+                  </li>
                 ))}
               </ul>
             </div>
