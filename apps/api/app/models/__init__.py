@@ -1,0 +1,68 @@
+from app.models.auth import AuditLog, RefreshToken, User, UserIdentity
+from app.models.chat import ChatMessage, ChatSession
+from app.models.ingestion import (
+    CrawlDocument,
+    IngestionJob,
+    RecipeReviewRun,
+    RecipeRevision,
+    RecipeSource,
+    RecipeSourceLink,
+)
+from app.models.media import EntityMedia, MediaAsset
+from app.models.recipe import (
+    Dish,
+    Ingredient,
+    Recipe,
+    RecipeAlias,
+    RecipeEmbedding,
+    RecipeIngredient,
+    RecipeStep,
+    RecipeTag,
+    Tag,
+)
+from app.models.user_features import (
+    GameLevel,
+    GameRun,
+    RecipeNote,
+    RecipeRating,
+    ShoppingList,
+    ShoppingListItem,
+    UserCollection,
+    UserFavorite,
+    UserGameBest,
+)
+
+__all__ = [
+    "AuditLog",
+    "ChatMessage",
+    "ChatSession",
+    "CrawlDocument",
+    "Dish",
+    "EntityMedia",
+    "GameLevel",
+    "GameRun",
+    "Ingredient",
+    "IngestionJob",
+    "MediaAsset",
+    "Recipe",
+    "RecipeAlias",
+    "RecipeEmbedding",
+    "RecipeIngredient",
+    "RecipeNote",
+    "RecipeRating",
+    "RecipeReviewRun",
+    "RecipeRevision",
+    "RecipeSource",
+    "RecipeSourceLink",
+    "RecipeStep",
+    "RecipeTag",
+    "RefreshToken",
+    "ShoppingList",
+    "ShoppingListItem",
+    "Tag",
+    "User",
+    "UserCollection",
+    "UserFavorite",
+    "UserGameBest",
+    "UserIdentity",
+]

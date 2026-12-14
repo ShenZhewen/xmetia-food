@@ -1,9 +1,40 @@
+# Python
 __pycache__/
 *.py[cod]
+*.egg-info/
+.venv/
+venv/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+
+# OS / Editor / Env
 .DS_Store
+Thumbs.db
 .env
+.env.local
+.env.*.local
+*.log
+
+# Local SQLite & temporary uploads
 *.db
 *.db-shm
 *.db-wal
+storage/
 
+# Local raw recipe source archives (preserved locally, excluded from Git)
+213商用小炒快餐盒饭技术配方炒菜教学视频套餐外卖盖饭食堂大锅菜/
+214快餐炒菜技术/
+888道家常菜配方大全/
+稀缺资源尽快保存防失效-菜谱合集xy20260706070344/
+CRAWL_LOG.md

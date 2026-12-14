@@ -1,0 +1,27 @@
+# Development overrides:
+#   docker compose -f infra/docker/docker-compose.yml -f infra/docker/docker-compose.dev.yml up
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+
+  redis:
+    ports:
+      - "6379:6379"
+
+  minio:
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+
+  api:
+    ports:
+      - "8000:8000"
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    volumes:
+      - ../../apps/api:/app
+      - media_data:/app/storage/media
+
+  web:
+    ports:
+      - "3000:3000"

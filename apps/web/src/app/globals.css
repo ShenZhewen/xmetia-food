@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #f7f3eb;
+    color: #1e2723;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100vh;
+    background-image:
+      radial-gradient(circle at 12% 10%, rgba(24, 63, 50, 0.05), transparent 36%),
+      radial-gradient(circle at 88% 18%, rgba(194, 89, 63, 0.05), transparent 32%);
+  }
+}
+
+.paper-card {
+  @apply rounded-2xl border border-[#dfd6c5] bg-paper-card shadow-card transition-all duration-200;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-forest px-5 py-2.5 text-sm font-medium text-paper transition hover:bg-forest-deep disabled:opacity-50;
+}
+
+.btn-quiet {
+  @apply inline-flex items-center justify-center gap-2 rounded-full border border-[#d6ccb8] bg-paper-card px-5 py-2.5 text-sm font-medium text-ink transition hover:border-forest hover:text-forest disabled:opacity-50;
+}
