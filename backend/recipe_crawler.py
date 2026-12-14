@@ -133,7 +133,10 @@ class RecipeCrawler:
             request, timeout=self.settings.crawler_timeout_seconds
         ) as response:
             data = response.read()
-            if response.headers.get("Content-Encoding", "").lower() == "gzip":
+            if (
+                response.headers.get("Content-Encoding", "").lower() == "gzip"
+                or data[:2] == b"\x1f\x8b"
+            ):
                 data = gzip.decompress(data)
             charset = response.headers.get_content_charset() or "utf-8"
             try:
