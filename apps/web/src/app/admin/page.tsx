@@ -67,6 +67,27 @@ export default function AdminPage() {
     }
   }
 
+  async function handleAiQa(recipeId: string) {
+    setError("");
+    setNotice("正在调用 DeepSeek 执行保姆级防幻觉质检，请稍候…");
+    try {
+      const res = await apiFetch<{
+        passed: boolean;
+        review_score?: number;
+        rationale?: string;
+        issues?: string[];
+      }>(`/admin/recipes/${recipeId}/ai-qa`, { method: "POST" });
+      if (res.passed) {
+        setNotice(`DeepSeek 质检通过（${res.review_score} 分）：${res.rationale || ""}`);
+      } else {
+        setError(`防幻觉校验未通过：${(res.issues || []).join("；")}`);
+      }
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "AI 质检失败");
+    }
+  }
+
   async function handleCreateJob(e: React.FormEvent) {
     e.preventDefault();
     try {
@@ -156,7 +177,14 @@ export default function AdminPage() {
                   <td className="py-2.5 text-xs">{r.status}</td>
                   <td className="py-2.5 text-xs">{r.published_rank ?? "—"}</td>
                   <td className="py-2.5 text-xs">{r.review_score}</td>
-                  <td className="py-2.5">
+                  <td className="py-2.5 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleAiQa(r.id)}
+                      className="rounded-full bg-paper-warm px-3 py-1 text-xs text-ink hover:bg-terracotta hover:text-white"
+                    >
+                      DeepSeek 质检
+                    </button>
                     <button
                       type="button"
                       onClick={() => handlePublish(r.id, r.published_rank || 1)}

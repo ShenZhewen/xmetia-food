@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.deps import require_roles
 from app.core.errors import request_id_ctx
 from app.core.redis_client import CacheAndRateLimitService, get_cache_service
@@ -17,6 +18,7 @@ from app.models.ingestion import IngestionJob
 from app.models.recipe import Dish, Recipe
 from app.schemas.recipe import AdminDishGeoUpdate, AdminReviewRequest
 from app.services.media_service import MediaService
+from app.services.qa_service import AiQaService
 from app.services.recipe_service import RecipeService
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -75,6 +77,18 @@ async def admin_review_recipe(
         actor=actor,
         request_id=request_id_ctx.get(),
     )
+
+
+@router.post("/recipes/{recipe_id}/ai-qa")
+async def admin_ai_qa_recipe(
+    recipe_id: uuid.UUID,
+    apply_changes: bool = Query(default=True),
+    _actor: User = editor_guard,
+    db: AsyncSession = Depends(get_db),
+    cache: CacheAndRateLimitService = Depends(get_cache_service),
+) -> dict[str, Any]:
+    qa = AiQaService(db, cache)
+    return await qa.inspect_recipe(recipe_id, apply_changes=apply_changes)
 
 
 @router.get("/dishes")
@@ -168,7 +182,27 @@ async def admin_create_job(
     db.add(job)
     await db.commit()
     await db.refresh(job)
-    return {"id": str(job.id), "status": job.status, "job_type": job.job_type}
+
+    enqueued = False
+    settings = get_settings()
+    if settings.redis_url:
+        try:
+            from arq import create_pool
+            from arq.connections import RedisSettings
+
+            pool = await create_pool(RedisSettings.from_dsn(settings.redis_url))
+            await pool.enqueue_job("run_ingestion_job", str(job.id))
+            await pool.aclose()
+            enqueued = True
+        except Exception:
+            enqueued = False
+
+    return {
+        "id": str(job.id),
+        "status": job.status,
+        "job_type": job.job_type,
+        "enqueued": enqueued,
+    }
 
 
 @router.post("/media/upload", status_code=201)

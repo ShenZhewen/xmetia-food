@@ -6,19 +6,40 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from arq import cron
 from arq.connections import RedisSettings
-from sqlalchemy import select
+from sqlalchemy import exists, select
 
 from app.core.config import get_settings
-from app.db.session import get_session_factory
-from app.models.ingestion import IngestionJob
+from app.core.redis_client import init_cache_service
+from app.db.session import get_session_factory, init_engine
+from app.models.ingestion import IngestionJob, RecipeReviewRun
+from app.models.recipe import Recipe
+from app.services.crawler_service import CrawlerService
+from app.services.qa_service import REVIEWER_NAME, AiQaService
 
 logger = logging.getLogger("xmetai.worker")
 
 
+async def on_startup(ctx: dict[str, Any]) -> None:
+    settings = get_settings()
+    init_engine(settings)
+    cache = init_cache_service(settings)
+    await cache.connect()
+    ctx["cache"] = cache
+
+
+async def on_shutdown(ctx: dict[str, Any]) -> None:
+    cache = ctx.get("cache")
+    if cache is not None:
+        await cache.close()
+
+
 async def run_ingestion_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
-    """Unified background worker task for web crawling, local archive import, and AI review."""
+    """Unified background worker task: web crawl (+ auto DeepSeek QA), local import, or AI QA."""
     factory = get_session_factory()
+    cache = ctx.get("cache") or init_cache_service()
+
     async with factory() as db:
         job = (
             await db.execute(select(IngestionJob).where(IngestionJob.id == uuid.UUID(job_id)))
@@ -34,12 +55,18 @@ async def run_ingestion_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
         try:
             if job.job_type == "local_import":
                 summary = _scan_local_archive(job.target)
-            elif job.job_type in ("recipe_crawl", "sitemap_crawl"):
-                summary = {
-                    "mode": job.job_type,
-                    "target": job.target,
-                    "note": "Queued for polite robots-aware crawl pipeline",
-                }
+            elif job.job_type == "recipe_crawl":
+                crawler = CrawlerService(db, cache)
+                crawl_res = await crawler.crawl_recipe_url(job.target, job_id=job.id)
+                summary = {"crawl": crawl_res}
+                # Auto-chain DeepSeek AI QA right after inserting a new candidate recipe
+                if crawl_res.get("status") == "inserted" and get_settings().deepseek_configured:
+                    qa = AiQaService(db, cache)
+                    qa_res = await qa.inspect_recipe(uuid.UUID(crawl_res["recipe_id"]))
+                    summary["ai_qa"] = qa_res
+            elif job.job_type == "ai_review":
+                qa = AiQaService(db, cache)
+                summary = await qa.inspect_recipe(uuid.UUID(job.target))
             else:
                 summary = {"mode": job.job_type, "target": job.target, "processed": True}
 
@@ -55,6 +82,45 @@ async def run_ingestion_job(ctx: dict[str, Any], job_id: str) -> dict[str, Any]:
             job.finished_at = datetime.now(timezone.utc)
             await db.commit()
             return {"status": "failed", "error": str(exc)}
+
+
+async def auto_qa_reviewed_batch(ctx: dict[str, Any]) -> dict[str, Any]:
+    """Scheduled cron: inspect unreviewed candidate recipes with DeepSeek (FOR UPDATE SKIP LOCKED)."""
+    settings = get_settings()
+    if not settings.deepseek_configured:
+        return {"skipped": "deepseek_not_configured"}
+
+    factory = get_session_factory()
+    cache = ctx.get("cache") or init_cache_service(settings)
+    processed: list[dict[str, Any]] = []
+
+    async with factory() as db:
+        reviewed_subq = exists().where(
+            RecipeReviewRun.recipe_id == Recipe.id,
+            RecipeReviewRun.reviewer_name == REVIEWER_NAME,
+        )
+        stmt = (
+            select(Recipe.id)
+            .where(
+                Recipe.status == "reviewed",
+                Recipe.deleted_at.is_(None),
+                ~reviewed_subq,
+            )
+            .order_by(Recipe.created_at.desc())
+            .limit(5)
+            .with_for_update(skip_locked=True)
+        )
+        recipe_ids = list((await db.execute(stmt)).scalars().all())
+        qa = AiQaService(db, cache, settings)
+        for rid in recipe_ids:
+            try:
+                res = await qa.inspect_recipe(rid)
+                processed.append(res)
+            except Exception as exc:
+                # Transient DeepSeek failure: do NOT insert permanent rejection so next cron retries
+                logger.warning("Transient AI QA failure for %s (will retry): %s", rid, exc)
+
+    return {"processed_count": len(processed), "results": processed}
 
 
 def _scan_local_archive(target_dir: str) -> dict[str, Any]:
@@ -88,6 +154,11 @@ def _redis_settings() -> RedisSettings:
 
 class WorkerSettings:
     functions = [run_ingestion_job]
+    cron_jobs = [
+        cron(auto_qa_reviewed_batch, minute={0, 10, 20, 30, 40, 50}),
+    ]
+    on_startup = on_startup
+    on_shutdown = on_shutdown
     redis_settings = _redis_settings()
     max_jobs = 8
     job_timeout = 300
