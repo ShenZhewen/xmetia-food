@@ -289,11 +289,36 @@ class CrawlerService:
     async def _reset_domain_circuit(self, domain: str) -> None:
         await self.cache.delete(f"cb:{domain}")
 
+    async def _get_proxy_candidates(self, domain: str) -> list[str | None]:
+        """Return ordered proxy attempts. If domestic tunnel expired, auto-skip to direct -> Mihomo."""
+        is_domestic = any(domain.endswith(d) for d in DOMESTIC_DOMAINS) or domain.endswith(".cn")
+        overseas = self.settings.crawl_proxy_overseas.strip() or None
+        if not is_domestic:
+            return [overseas] if overseas else [None]
+
+        domestic = self.settings.crawl_proxy_domestic.strip() or None
+        tunnel_dead = await self.cache.get_json("proxy:domestic_dead")
+        attempts: list[str | None] = []
+        if domestic and not tunnel_dead:
+            attempts.append(domestic)
+        attempts.append(None)  # Direct server IP
+        if overseas:
+            attempts.append(overseas)  # Permanent Mihomo fallback
+        return attempts
+
+    async def _mark_domestic_tunnel_failure(self) -> None:
+        state = await self.cache.get_json("proxy:domestic_fail_cnt") or {"n": 0}
+        state["n"] = int(state.get("n", 0)) + 1
+        await self.cache.set_json("proxy:domestic_fail_cnt", state, ttl_seconds=600)
+        if state["n"] >= 2:
+            logger.warning("Domestic IP tunnel appears expired/unreachable; switching to direct IP / Mihomo for 30m")
+            await self.cache.set_json("proxy:domestic_dead", {"dead": True}, ttl_seconds=1800)
+
     async def _fetch_url(self, url: str, domain: str) -> httpx.Response:
-        proxy = self._select_proxy(domain)
-        attempts = [proxy, None] if proxy else [None]
+        attempts = await self._get_proxy_candidates(domain)
+        domestic = self.settings.crawl_proxy_domestic.strip() or None
         last_exc: Exception | None = None
-        for p in attempts:
+        for idx, p in enumerate(attempts):
             try:
                 async with httpx.AsyncClient(
                     timeout=self.settings.crawler_timeout_seconds,
@@ -302,37 +327,35 @@ class CrawlerService:
                     headers={"User-Agent": self.settings.crawler_user_agent},
                 ) as client:
                     resp = await client.get(url)
-                    if resp.status_code in (403, 429) and p != attempts[-1]:
+                    if p == domestic and resp.status_code in (407, 502, 503):
+                        await self._mark_domestic_tunnel_failure()
+                        continue
+                    if resp.status_code in (403, 429) and idx < len(attempts) - 1:
                         continue
                     return resp
             except Exception as exc:
                 last_exc = exc
+                if p == domestic:
+                    await self._mark_domestic_tunnel_failure()
         raise RuntimeError(f"抓取失败 ({url}): {last_exc}")
 
     async def _download_image_asset(self, img_url: str | None, domain: str) -> uuid.UUID | None:
         if not img_url or not img_url.startswith(("http://", "https://")):
             return None
         try:
-            proxy = self._select_proxy(domain)
-            async with httpx.AsyncClient(
-                timeout=15,
-                follow_redirects=True,
-                proxy=proxy,
-                headers={"User-Agent": self.settings.crawler_user_agent},
-            ) as client:
-                resp = await client.get(img_url)
-                if resp.status_code != 200 or not resp.content:
-                    return None
-                ctype = (resp.headers.get("content-type") or "image/jpeg").split(";")[0].strip()
-                if not ctype.startswith("image/"):
-                    return None
-                filename = urlparse(img_url).path.rsplit("/", 1)[-1] or "recipe.jpg"
-                asset = await self.media_service.store_upload(
-                    filename=filename,
-                    content_type=ctype,
-                    data=resp.content,
-                )
-                return asset.id
+            resp = await self._fetch_url(img_url, domain)
+            if resp.status_code != 200 or not resp.content:
+                return None
+            ctype = (resp.headers.get("content-type") or "image/jpeg").split(";")[0].strip()
+            if not ctype.startswith("image/"):
+                return None
+            filename = urlparse(img_url).path.rsplit("/", 1)[-1] or "recipe.jpg"
+            asset = await self.media_service.store_upload(
+                filename=filename,
+                content_type=ctype,
+                data=resp.content,
+            )
+            return asset.id
         except Exception as exc:
             logger.debug("Skipping image download %s: %s", img_url, exc)
             return None

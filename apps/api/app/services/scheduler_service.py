@@ -160,12 +160,18 @@ class MultiDomainCrawlScheduler:
         return fresh[0]
 
     async def _discover_next_batch(self, source: SourceProfile, batch_size: int = 200) -> list[str]:
-        proxy = (
-            self.settings.crawl_proxy_overseas
-            if source.overseas
-            else self.settings.crawl_proxy_domestic
-        ) or None
-        attempts = [proxy, None] if proxy else [None]
+        overseas = self.settings.crawl_proxy_overseas.strip() or None
+        if source.overseas:
+            attempts: list[str | None] = [overseas] if overseas else [None]
+        else:
+            domestic = self.settings.crawl_proxy_domestic.strip() or None
+            tunnel_dead = await self.cache.get_json("proxy:domestic_dead")
+            attempts = []
+            if domestic and not tunnel_dead:
+                attempts.append(domestic)
+            attempts.append(None)
+            if overseas:
+                attempts.append(overseas)
         matched: list[str] = []
         for p in attempts:
             try:
