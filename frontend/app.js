@@ -1,0 +1,697 @@
+const configuredApiBase =
+  typeof window.XMETA_FOOD_API_BASE === "string"
+    ? window.XMETA_FOOD_API_BASE.replace(/\/$/, "")
+    : "";
+const isLocalPreview = ["127.0.0.1", "localhost"].includes(
+  window.location.hostname,
+);
+const API_BASE =
+  configuredApiBase ||
+  (isLocalPreview && window.location.port
+    ? `${window.location.protocol}//${window.location.hostname}:8000`
+    : "");
+
+const SESSION_ID = (() => {
+  const key = "xmetai-food-session";
+  let value = localStorage.getItem(key);
+  if (!value) {
+    value =
+      window.crypto?.randomUUID?.() ||
+      `session-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    localStorage.setItem(key, value);
+  }
+  return value;
+})();
+
+const PROMPTS = [
+  "冰箱有鸡蛋和番茄，15分钟能做什么？",
+  "两个人吃，想减脂，推荐几道快手菜",
+  "鸡胸肉、西兰花和蘑菇能做点什么？",
+  "今晚想吃一道下饭的川菜",
+];
+
+const CARD_COLORS = [
+  "#e2ebe0",
+  "#f2dfd1",
+  "#e9e2c9",
+  "#dce7eb",
+  "#eadfd8",
+  "#e1e6cf",
+  "#e5dce9",
+  "#f0e4cc",
+];
+
+const VALID_VIEWS = new Set(["home", "recipes", "assistant"]);
+const VIEW_TITLES = {
+  home: "灶见 · AI 菜谱工作台",
+  recipes: "全部菜谱 · 灶见",
+  assistant: "AI 助手 · 灶见",
+};
+
+const state = {
+  recipes: [],
+  filteredRecipes: [],
+  stats: null,
+  health: null,
+  query: "",
+  activeTag: "",
+  activeView: "home",
+  isChatting: false,
+  hasBootstrapped: false,
+  historyLoaded: false,
+  runtimeRecipes: new Map(),
+};
+
+const elements = {
+  views: document.querySelectorAll("[data-view]"),
+  navLinks: document.querySelectorAll("[data-nav]"),
+  apiState: document.querySelector("#apiState"),
+  apiStateText: document.querySelector("#apiStateText"),
+  chatMessages: document.querySelector("#chatMessages"),
+  chatForm: document.querySelector("#chatForm"),
+  chatInput: document.querySelector("#chatInput"),
+  sendButton: document.querySelector("#sendButton"),
+  promptRow: document.querySelector("#promptRow"),
+  aiModeBadge: document.querySelector("#aiModeBadge"),
+  deepseekState: document.querySelector("#deepseekState"),
+  modelName: document.querySelector("#modelName"),
+  recipeGrid: document.querySelector("#recipeGrid"),
+  recipeEmpty: document.querySelector("#recipeEmpty"),
+  recipeCountLabel: document.querySelector("#recipeCountLabel"),
+  recipeSearch: document.querySelector("#recipeSearch"),
+  clearSearch: document.querySelector("#clearSearch"),
+  tagFilters: document.querySelector("#tagFilters"),
+  resetFilters: document.querySelector("#resetFilters"),
+  recipeDialog: document.querySelector("#recipeDialog"),
+  recipeDetail: document.querySelector("#recipeDetail"),
+  dialogClose: document.querySelector("#dialogClose"),
+  toast: document.querySelector("#toast"),
+};
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function normalize(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+    ...options,
+  });
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error("服务返回了无法识别的内容");
+  }
+
+  if (!response.ok) {
+    throw new Error(payload?.error || `请求失败（${response.status}）`);
+  }
+  return payload;
+}
+
+function setApiStatus(status, text) {
+  elements.apiState.classList.remove("is-online", "is-offline");
+  elements.apiState.classList.add(`is-${status}`);
+  elements.apiStateText.textContent = text;
+}
+
+function setAiBadge(kind, text) {
+  elements.aiModeBadge.classList.remove("is-local", "is-ai");
+  elements.aiModeBadge.classList.add(kind === "ai" ? "is-ai" : "is-local");
+  elements.aiModeBadge.innerHTML = `<i aria-hidden="true"></i>${escapeHtml(text)}`;
+}
+
+function applyHealth(health) {
+  state.health = health;
+  const ai = health?.ai || {};
+  const configured = Boolean(ai.configured);
+  setApiStatus("online", configured ? "DeepSeek 已连接" : "本地菜谱模式");
+  setAiBadge(configured ? "ai" : "local", configured ? "DeepSeek 在线" : "本地模式");
+  elements.deepseekState.textContent = configured ? "已配置" : "本地兜底";
+  elements.modelName.textContent = configured
+    ? `DeepSeek · ${ai.model || "chat"}`
+    : "本地菜谱引擎";
+}
+
+function showToast(message) {
+  elements.toast.textContent = message;
+  elements.toast.classList.add("is-visible");
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => {
+    elements.toast.classList.remove("is-visible");
+  }, 2600);
+}
+
+function formatDifficulty(value) {
+  return value || "简单";
+}
+
+function currentView() {
+  const view = window.location.hash.replace("#", "");
+  return VALID_VIEWS.has(view) ? view : "home";
+}
+
+function applyView({ scroll = true } = {}) {
+  const view = currentView();
+  state.activeView = view;
+  elements.views.forEach((section) => {
+    const isActive = section.dataset.view === view;
+    section.classList.toggle("is-active", isActive);
+    section.hidden = !isActive;
+  });
+  elements.navLinks.forEach((link) => {
+    const isActive = link.dataset.nav === view;
+    link.classList.toggle("is-active", isActive);
+    if (isActive) {
+      link.setAttribute("aria-current", "page");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
+  document.title = VIEW_TITLES[view];
+  if (scroll) window.scrollTo({ top: 0, behavior: "auto" });
+  if (view === "assistant") {
+    loadChatHistory();
+  }
+}
+
+function renderStats() {
+  if (!state.stats) return;
+  document.querySelectorAll("[data-stat]").forEach((node) => {
+    const key = node.dataset.stat;
+    node.textContent = new Intl.NumberFormat("zh-CN").format(
+      state.stats[key] ?? 0,
+    );
+  });
+}
+
+function renderPrompts() {
+  elements.promptRow.innerHTML = PROMPTS.map(
+    (prompt) =>
+      `<button class="prompt-chip" type="button" data-prompt="${escapeHtml(prompt)}">${escapeHtml(
+        prompt,
+      )}</button>`,
+  ).join("");
+}
+
+function renderTagFilters() {
+  const tags = Object.entries(state.stats?.tags || {})
+    .slice(0, 10)
+    .map(([tag]) => tag);
+
+  elements.tagFilters.innerHTML = [
+    `<button class="filter-chip" type="button" data-tag="" aria-pressed="${
+      state.activeTag === "" ? "true" : "false"
+    }">全部</button>`,
+    ...tags.map(
+      (tag) =>
+        `<button class="filter-chip" type="button" data-tag="${escapeHtml(
+          tag,
+        )}" aria-pressed="${state.activeTag === tag ? "true" : "false"}">${escapeHtml(
+          tag,
+        )}</button>`,
+    ),
+  ].join("");
+}
+
+function matchesSearch(recipe, query) {
+  if (!query) return true;
+  const haystack = [
+    recipe.name,
+    ...(recipe.aliases || []),
+    ...(recipe.ingredients || []).map((item) => item.name),
+    ...(recipe.tags || []),
+    recipe.cuisine,
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  if (haystack.includes(query)) return true;
+  return Array.from(query).every(
+    (character) => !/[\u4e00-\u9fff]/.test(character) || haystack.includes(character),
+  );
+}
+
+function filterRecipes() {
+  const query = normalize(state.query);
+  state.filteredRecipes = state.recipes.filter(
+    (recipe) =>
+      matchesSearch(recipe, query) &&
+      (!state.activeTag || recipe.tags?.includes(state.activeTag)),
+  );
+  renderRecipeGrid();
+}
+
+function recipeCard(recipe, index) {
+  const accent = CARD_COLORS[index % CARD_COLORS.length];
+  const tags = (recipe.tags || [])
+    .slice(0, 2)
+    .map((tag) => `<span>${escapeHtml(tag)}</span>`)
+    .join("");
+
+  return `
+    <button
+      class="recipe-card"
+      type="button"
+      data-recipe-id="${escapeHtml(recipe.id)}"
+      style="--card-accent:${accent}; animation-delay:${Math.min(index * 35, 280)}ms"
+      aria-label="查看${escapeHtml(recipe.name)}的完整教程"
+    >
+      <span class="recipe-card__visual" aria-hidden="true">
+        <span>${escapeHtml(recipe.icon || "🍲")}</span>
+      </span>
+      <span class="recipe-card__content">
+        <span class="recipe-card__meta">
+          <span>${escapeHtml(recipe.cuisine)}</span>
+          <span>${escapeHtml(formatDifficulty(recipe.difficulty))}</span>
+        </span>
+        <h3>${escapeHtml(recipe.name)}</h3>
+        <p>${escapeHtml(recipe.summary || "一份可以照着做的家常菜谱。")}</p>
+        <span class="recipe-card__tags">${tags}</span>
+      </span>
+      <span class="recipe-card__arrow" aria-hidden="true">↗</span>
+    </button>
+  `;
+}
+
+function renderRecipeGrid() {
+  elements.recipeGrid.setAttribute("aria-busy", "false");
+  elements.recipeGrid.innerHTML = state.filteredRecipes
+    .map(recipeCard)
+    .join("");
+  elements.recipeGrid.hidden = state.filteredRecipes.length === 0;
+  elements.recipeEmpty.hidden = state.filteredRecipes.length !== 0;
+  elements.recipeCountLabel.textContent = `共 ${state.filteredRecipes.length} 道菜谱`;
+  elements.clearSearch.hidden = !state.query;
+}
+
+function createMessageRecipeLink(recipe) {
+  const button = document.createElement("button");
+  button.className = "message-recipe-link";
+  button.type = "button";
+  button.dataset.recipeId = recipe.id;
+  button.innerHTML = `
+    <span aria-hidden="true">${escapeHtml(recipe.icon || "🍲")}</span>
+    <span>
+      <strong>${escapeHtml(recipe.name)}</strong>
+      <small>${escapeHtml(recipe.time_minutes)} 分钟 · 查看完整教程</small>
+    </span>
+    <i aria-hidden="true">›</i>
+  `;
+  return button;
+}
+
+function createSuggestionLinks(suggestions, primaryRecipe) {
+  const items = suggestions.filter(
+    (item) => item?.id && item.id !== primaryRecipe?.id,
+  );
+  if (!items.length) return null;
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "message-suggestions";
+  const label = document.createElement("span");
+  label.textContent = "还可以看看";
+  wrapper.append(label);
+
+  items.slice(0, 3).forEach((recipe) => {
+    state.runtimeRecipes.set(recipe.id, recipe);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.recipeId = recipe.id;
+    button.textContent = `${recipe.icon || "🍲"} ${recipe.name}`;
+    wrapper.append(button);
+  });
+  return wrapper;
+}
+
+function addMessage(role, text, { recipe = null, suggestions = [] } = {}) {
+  const message = document.createElement("div");
+  message.className = `message message--${role}`;
+
+  if (role === "assistant") {
+    const avatar = document.createElement("span");
+    avatar.className = "message-avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = "灶";
+    message.append(avatar);
+  }
+
+  const body = document.createElement("div");
+  body.className = "message-body";
+
+  const label = document.createElement("span");
+  label.className = "message-label";
+  label.textContent = role === "assistant" ? "灶见" : "你";
+
+  const bubble = document.createElement("div");
+  bubble.className = "message-bubble";
+  bubble.textContent = text;
+
+  body.append(label, bubble);
+
+  if (role === "assistant" && recipe) {
+    state.runtimeRecipes.set(recipe.id, recipe);
+    body.append(createMessageRecipeLink(recipe));
+    const suggestionLinks = createSuggestionLinks(suggestions, recipe);
+    if (suggestionLinks) body.append(suggestionLinks);
+  } else if (role === "assistant") {
+    const suggestionLinks = createSuggestionLinks(suggestions, null);
+    if (suggestionLinks) body.append(suggestionLinks);
+  }
+
+  message.append(body);
+  elements.chatMessages.append(message);
+  elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+  return message;
+}
+
+function addWelcomeMessage() {
+  addMessage(
+    "assistant",
+    "你好，我是灶见。告诉我冰箱里有什么、几个人吃，或者直接报一道想吃的菜，我会从菜谱库里找答案，再把教程理清楚。",
+  );
+}
+
+async function loadChatHistory() {
+  if (state.historyLoaded) return;
+  state.historyLoaded = true;
+  elements.chatMessages.replaceChildren();
+
+  try {
+    const payload = await api(
+      `/api/chat/history?session_id=${encodeURIComponent(SESSION_ID)}&limit=40`,
+    );
+    if (!payload.items?.length) {
+      addWelcomeMessage();
+      return;
+    }
+    payload.items.forEach((item) => {
+      addMessage(item.role, item.content, { recipe: item.recipe });
+    });
+  } catch {
+    addWelcomeMessage();
+  }
+}
+
+function addTypingIndicator() {
+  const row = document.createElement("div");
+  row.className = "message message--assistant";
+  row.id = "typingMessage";
+  row.innerHTML = `
+    <span class="message-avatar" aria-hidden="true">灶</span>
+    <span class="message-body">
+      <span class="message-label">灶见</span>
+      <span class="typing-indicator" aria-label="正在整理菜谱">
+        <i></i><i></i><i></i>
+      </span>
+    </span>
+  `;
+  elements.chatMessages.append(row);
+  elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+}
+
+function removeTypingIndicator() {
+  document.querySelector("#typingMessage")?.remove();
+}
+
+function setChatBusy(busy) {
+  state.isChatting = busy;
+  elements.sendButton.disabled = busy;
+  elements.chatInput.disabled = busy;
+  elements.sendButton.querySelector("span").textContent = busy ? "思考中" : "发送";
+}
+
+async function submitChat(rawMessage) {
+  const message = rawMessage.trim();
+  if (!message || state.isChatting) return;
+
+  addMessage("user", message);
+  elements.chatInput.value = "";
+  setChatBusy(true);
+  addTypingIndicator();
+
+  try {
+    const response = await api("/api/chat", {
+      method: "POST",
+      body: JSON.stringify({
+        session_id: SESSION_ID,
+        message,
+      }),
+    });
+    removeTypingIndicator();
+    addMessage("assistant", response.reply, {
+      recipe: response.recipe,
+      suggestions: response.suggestions,
+    });
+    if (response.ai?.status === "used") {
+      setApiStatus("online", "DeepSeek 已回复");
+      setAiBadge("ai", "DeepSeek 在线");
+    } else {
+      setAiBadge("local", "本地模式");
+    }
+  } catch (error) {
+    removeTypingIndicator();
+    addMessage(
+      "assistant",
+      `刚才没有连上菜谱服务：${error.message}。请确认后端已在 8000 端口启动。`,
+    );
+    setApiStatus("offline", "服务未连接");
+  } finally {
+    setChatBusy(false);
+    elements.chatInput.focus();
+  }
+}
+
+function getRecipeById(recipeId) {
+  return (
+    state.recipes.find((recipe) => recipe.id === recipeId) ||
+    state.runtimeRecipes.get(recipeId) ||
+    null
+  );
+}
+
+function ingredientRows(items = []) {
+  return items
+    .map(
+      (item) => `
+        <li>
+          <strong>${escapeHtml(item.name)}</strong>
+          <span>${escapeHtml(item.amount)}</span>
+        </li>
+      `,
+    )
+    .join("");
+}
+
+function openRecipe(recipe) {
+  if (!recipe) {
+    showToast("这份菜谱暂时不在精选库中，可以直接在聊天里继续追问");
+    return;
+  }
+
+  const recipeIndex = Math.max(
+    0,
+    state.recipes.findIndex((item) => item.id === recipe.id),
+  );
+  const accent = CARD_COLORS[recipeIndex % CARD_COLORS.length];
+  const tips = (recipe.tips || [])
+    .map((tip) => `<p>${escapeHtml(tip)}</p>`)
+    .join("");
+  const sourceLink = recipe.reference_url
+    ? `<a href="${escapeHtml(
+        recipe.reference_url,
+      )}" target="_blank" rel="noreferrer">查看公开检索来源 ↗</a>`
+    : "";
+
+  elements.recipeDetail.innerHTML = `
+    <div class="detail-hero" style="--detail-accent:${accent}">
+      <div class="detail-hero__visual" aria-hidden="true">
+        <span class="detail-emoji">${escapeHtml(recipe.icon || "🍲")}</span>
+      </div>
+      <div class="detail-hero__copy">
+        <p class="detail-kicker">${escapeHtml(recipe.cuisine || "家常菜谱")} · ${escapeHtml(
+          recipe.source || "灶见精选",
+        )}</p>
+        <h2 id="dialogTitle">${escapeHtml(recipe.name)}</h2>
+        <p>${escapeHtml(recipe.summary || "一份结构清楚、可以直接下厨的教程。")}</p>
+        <div class="detail-facts">
+          <span>⏱ ${escapeHtml(recipe.time_minutes)} 分钟</span>
+          <span>♨ ${escapeHtml(recipe.difficulty || "简单")}</span>
+          <span>◉ ${escapeHtml(recipe.servings)} 人份</span>
+          ${(recipe.tags || [])
+            .slice(0, 3)
+            .map((tag) => `<span>${escapeHtml(tag)}</span>`)
+            .join("")}
+        </div>
+      </div>
+    </div>
+    <div class="detail-body">
+      <div>
+        <section class="detail-section">
+          <h3>主食材 <span>INGREDIENTS</span></h3>
+          <ul class="ingredient-table">
+            ${ingredientRows(recipe.ingredients)}
+          </ul>
+        </section>
+        <section class="detail-section">
+          <h3>调味料 <span>SEASONING</span></h3>
+          <div class="seasoning-box">
+            <ul class="ingredient-table">
+              ${ingredientRows(recipe.seasonings)}
+            </ul>
+          </div>
+        </section>
+      </div>
+      <div>
+        <section class="detail-section">
+          <h3>开始做菜 <span>METHOD</span></h3>
+          <ol class="step-list">
+            ${(recipe.steps || [])
+              .map((step) => `<li>${escapeHtml(step)}</li>`)
+              .join("")}
+          </ol>
+        </section>
+        <section class="detail-section">
+          <h3>灶见小贴士 <span>NOTES</span></h3>
+          <div class="tips-box">${tips || "<p>按自己的口味调整盐和辣度。</p>"}</div>
+          <p class="detail-source">
+            ${escapeHtml(recipe.source || "灶见精选")} ${sourceLink}
+          </p>
+        </section>
+      </div>
+    </div>
+  `;
+
+  elements.recipeDialog.showModal();
+  document.body.classList.add("is-dialog-open");
+  elements.dialogClose.focus();
+}
+
+function closeRecipe() {
+  elements.recipeDialog.close();
+  document.body.classList.remove("is-dialog-open");
+}
+
+function bindEvents() {
+  window.addEventListener("hashchange", () => applyView());
+
+  elements.chatForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitChat(elements.chatInput.value);
+  });
+
+  elements.chatInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      elements.chatForm.requestSubmit();
+    }
+  });
+
+  elements.promptRow.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-prompt]");
+    if (!button) return;
+    submitChat(button.dataset.prompt);
+  });
+
+  elements.recipeSearch.addEventListener("input", () => {
+    state.query = elements.recipeSearch.value;
+    filterRecipes();
+  });
+
+  elements.clearSearch.addEventListener("click", () => {
+    state.query = "";
+    elements.recipeSearch.value = "";
+    filterRecipes();
+    elements.recipeSearch.focus();
+  });
+
+  elements.tagFilters.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-tag]");
+    if (!button) return;
+    state.activeTag = button.dataset.tag;
+    renderTagFilters();
+    filterRecipes();
+  });
+
+  elements.resetFilters.addEventListener("click", () => {
+    state.query = "";
+    state.activeTag = "";
+    elements.recipeSearch.value = "";
+    renderTagFilters();
+    filterRecipes();
+  });
+
+  elements.recipeGrid.addEventListener("click", (event) => {
+    const card = event.target.closest("[data-recipe-id]");
+    if (!card) return;
+    openRecipe(getRecipeById(card.dataset.recipeId));
+  });
+
+  elements.chatMessages.addEventListener("click", (event) => {
+    const link = event.target.closest("[data-recipe-id]");
+    if (!link) return;
+    openRecipe(getRecipeById(link.dataset.recipeId));
+  });
+
+  elements.dialogClose.addEventListener("click", closeRecipe);
+  elements.recipeDialog.addEventListener("click", (event) => {
+    if (event.target === elements.recipeDialog) closeRecipe();
+  });
+  elements.recipeDialog.addEventListener("close", () => {
+    document.body.classList.remove("is-dialog-open");
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && elements.recipeDialog.open) {
+      closeRecipe();
+    }
+  });
+}
+
+async function bootstrap() {
+  if (state.hasBootstrapped) return;
+  state.hasBootstrapped = true;
+  renderPrompts();
+  bindEvents();
+  applyView({ scroll: false });
+
+  try {
+    const [health, stats, recipesPayload] = await Promise.all([
+      api("/api/health"),
+      api("/api/stats"),
+      api("/api/recipes"),
+    ]);
+    applyHealth(health);
+    state.stats = stats;
+    state.recipes = recipesPayload.items || [];
+    state.filteredRecipes = [...state.recipes];
+    renderStats();
+    renderTagFilters();
+    renderRecipeGrid();
+  } catch (error) {
+    elements.recipeGrid.setAttribute("aria-busy", "false");
+    elements.recipeGrid.innerHTML = "";
+    elements.recipeEmpty.hidden = false;
+    elements.recipeCountLabel.textContent = "菜谱加载失败";
+    setApiStatus("offline", "服务未连接");
+    setAiBadge("local", "等待服务");
+    elements.deepseekState.textContent = "等待服务";
+    console.error(error);
+  }
+}
+
+bootstrap();

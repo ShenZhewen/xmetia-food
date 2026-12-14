@@ -1,0 +1,20 @@
+[Unit]
+Description=XMetai Food recipe API
+After=network.target
+
+[Service]
+Type=simple
+User=xmetai
+Group=xmetai
+WorkingDirectory=/opt/xmetai-food
+EnvironmentFile=/etc/xmetai-food.env
+ExecStart=/usr/bin/python3 backend/server.py --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/xmetai-food/backend/data
+
+[Install]
+WantedBy=multi-user.target

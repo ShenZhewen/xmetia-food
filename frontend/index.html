@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="灶见 AI 菜谱工作台：浏览经典菜谱，或通过 DeepSeek 智能助手找到今天想做的菜。"
+    />
+    <meta name="theme-color" content="#183f32" />
+    <title>灶见 · AI 菜谱工作台</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-grain" aria-hidden="true"></div>
+
+    <div class="site-shell">
+      <header class="site-header">
+        <a class="brand" href="#home" aria-label="灶见首页">
+          <span class="brand-mark" aria-hidden="true">灶</span>
+          <span class="brand-copy">
+            <strong>灶见</strong>
+            <small>AI RECIPE STUDIO</small>
+          </span>
+        </a>
+
+        <nav class="site-nav" aria-label="主导航">
+          <a href="#home" data-nav="home">首页</a>
+          <a href="#recipes" data-nav="recipes">全部菜谱</a>
+          <a href="#assistant" data-nav="assistant">AI 助手</a>
+        </nav>
+
+        <div class="api-state" id="apiState" role="status">
+          <span class="api-state__dot" aria-hidden="true"></span>
+          <span id="apiStateText">正在连接</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="view home-view is-active" id="home" data-view="home">
+          <div class="hero">
+            <div class="hero-copy">
+              <div class="eyebrow">
+                <span>今日灵感</span>
+                <span class="eyebrow-line" aria-hidden="true"></span>
+                <span>从一顿好饭开始</span>
+              </div>
+              <h1>
+                想吃什么，
+                <span>聊着做。</span>
+              </h1>
+              <p>
+                先看看认真整理的经典菜谱，或者把冰箱里现有的食材告诉 AI。
+                两种方式，都落到一份真正能照着做的教程。
+              </p>
+              <div class="hero-actions">
+                <a class="button button--primary" href="#recipes">
+                  浏览全部菜谱
+                  <span aria-hidden="true">↗</span>
+                </a>
+                <a class="button button--quiet" href="#assistant">
+                  和 AI 聊聊
+                  <span aria-hidden="true">✦</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="hero-card" aria-label="菜谱库数据概览">
+              <div class="hero-card__top">
+                <span>今日菜谱库</span>
+                <span class="live-badge"><i aria-hidden="true"></i> LIVE</span>
+              </div>
+              <div class="hero-card__dish" aria-hidden="true">
+                <span class="dish-orbit dish-orbit--one"></span>
+                <span class="dish-orbit dish-orbit--two"></span>
+                <span class="dish-emoji">🥢</span>
+              </div>
+              <div class="hero-card__stats">
+                <div>
+                  <strong data-stat="recipe_count">—</strong>
+                  <span>道精选菜谱</span>
+                </div>
+                <div>
+                  <strong data-stat="cuisine_count">—</strong>
+                  <span>种菜系风味</span>
+                </div>
+                <div>
+                  <strong data-stat="ingredient_count">—</strong>
+                  <span>种家常食材</span>
+                </div>
+              </div>
+              <p class="hero-card__note">
+                DeepSeek 智能问答 · 结构化步骤 · 可继续追问
+              </p>
+            </div>
+          </div>
+
+          <section class="entry-section" aria-labelledby="entryTitle">
+            <div class="entry-heading">
+              <p class="section-kicker">从这里开始</p>
+              <h2 id="entryTitle">今天，想怎么找菜？</h2>
+            </div>
+            <div class="entry-grid">
+              <a class="entry-card entry-card--library" href="#recipes">
+                <span class="entry-card__number">01</span>
+                <span class="entry-card__art entry-card__art--library" aria-hidden="true">
+                  <i>🍅</i><i>🥦</i><i>🍜</i><i>🥩</i>
+                </span>
+                <span class="entry-card__copy">
+                  <span class="entry-card__label">CURATED RECIPES</span>
+                  <strong>全部菜谱</strong>
+                  <span>按菜名、食材或口味浏览。点开任意菜品，就是完整食材清单、步骤和火候提示。</span>
+                  <span class="entry-card__action">进入菜谱库 <i>↗</i></span>
+                </span>
+              </a>
+
+              <a class="entry-card entry-card--assistant" href="#assistant">
+                <span class="entry-card__number">02</span>
+                <span class="entry-card__art entry-card__art--ai" aria-hidden="true">
+                  <i class="ai-orbit ai-orbit--one"></i>
+                  <i class="ai-orbit ai-orbit--two"></i>
+                  <b>✦</b>
+                </span>
+                <span class="entry-card__copy">
+                  <span class="entry-card__label">DEEPSEEK ASSISTANT</span>
+                  <strong>AI 助手</strong>
+                  <span>告诉它你有什么食材、几个人吃、想多久上桌。它会推荐菜谱，也能直接显示完整教程。</span>
+                  <span class="entry-card__action">开始对话 <i>↗</i></span>
+                </span>
+              </a>
+            </div>
+          </section>
+
+          <section class="about-strip" id="about">
+            <div>
+              <span class="about-number">01</span>
+              <h3>先有可靠菜谱</h3>
+              <p>首批收录经典家常菜，食材、份量、步骤和火候都经过结构化整理。</p>
+            </div>
+            <div>
+              <span class="about-number">02</span>
+              <h3>再理解你的厨房</h3>
+              <p>按现有食材、人数、时间和饮食偏好，给出贴近当下条件的选择。</p>
+            </div>
+            <div>
+              <span class="about-number">03</span>
+              <h3>最后落到可执行</h3>
+              <p>每份结果都能拆成采购清单、备菜顺序和清楚的烹饪步骤。</p>
+            </div>
+          </section>
+        </section>
+
+        <section class="view page-view" id="recipes" data-view="recipes">
+          <div class="page-heading">
+            <a class="back-link" href="#home">← 返回首页</a>
+            <div class="page-heading__row">
+              <div>
+                <p class="section-kicker">精选菜谱库</p>
+                <h1>从熟悉的味道开始</h1>
+              </div>
+              <p>
+                每道菜都包含主食材、调味料、分步做法和关键提示。
+                点击菜品卡片即可打开完整教程。
+              </p>
+            </div>
+          </div>
+
+          <section class="library library--full" id="discover">
+            <div class="library-heading">
+              <div>
+                <p class="section-kicker">ALL RECIPES</p>
+                <h2>找一道今天想吃的</h2>
+              </div>
+              <p id="recipeCountLabel">正在整理菜谱…</p>
+            </div>
+
+            <div class="library-tools">
+              <label class="search-box" for="recipeSearch">
+                <span aria-hidden="true">⌕</span>
+                <input
+                  id="recipeSearch"
+                  type="search"
+                  placeholder="搜菜名、食材，比如：豆腐"
+                  autocomplete="off"
+                />
+                <button id="clearSearch" type="button" aria-label="清空搜索" hidden>×</button>
+              </label>
+              <div class="tag-scroller" id="tagFilters" aria-label="按标签筛选"></div>
+            </div>
+
+            <div class="recipe-grid" id="recipeGrid" aria-busy="true">
+              <div class="recipe-skeleton"></div>
+              <div class="recipe-skeleton"></div>
+              <div class="recipe-skeleton"></div>
+              <div class="recipe-skeleton"></div>
+            </div>
+
+            <div class="empty-state" id="recipeEmpty" hidden>
+              <span aria-hidden="true">🍽️</span>
+              <h3>没有找到这道菜</h3>
+              <p>换个菜名或食材试试，也可以去 AI 助手描述你的需求。</p>
+              <button class="button button--quiet" id="resetFilters" type="button">
+                清除筛选
+              </button>
+            </div>
+          </section>
+        </section>
+
+        <section class="view assistant-view" id="assistant" data-view="assistant">
+          <div class="assistant-layout">
+            <aside class="assistant-note">
+              <a class="back-link" href="#home">← 返回首页</a>
+              <p class="section-kicker">DEEPSEEK RECIPE ASSISTANT</p>
+              <h1>把厨房里的条件，<br />说给它听。</h1>
+              <p class="assistant-note__lead">
+                不用想好菜名。说食材、人数、时间和口味，
+                灶见会从菜谱库里找答案，并整理成可以执行的做法。
+              </p>
+              <div class="assistant-features">
+                <div>
+                  <span>01</span>
+                  <p><strong>理解现有食材</strong>鸡胸肉、西兰花、蘑菇，都可以直接告诉它。</p>
+                </div>
+                <div>
+                  <span>02</span>
+                  <p><strong>结合真实菜谱</strong>回答以本地精选菜谱为事实依据。</p>
+                </div>
+                <div>
+                  <span>03</span>
+                  <p><strong>继续多轮追问</strong>“再清淡一点”“换成两个人份”都可以。</p>
+                </div>
+              </div>
+              <div class="model-card">
+                <span class="model-card__icon" aria-hidden="true">✦</span>
+                <span>
+                  <small>POWERED BY</small>
+                  <strong id="modelName">DeepSeek</strong>
+                </span>
+                <span class="model-status" id="deepseekState">检查连接</span>
+              </div>
+            </aside>
+
+            <aside class="chat-panel assistant-chat" id="chat">
+              <div class="panel-heading chat-heading">
+                <div>
+                  <p class="section-kicker">灶见小助手</p>
+                  <h2>今天想怎么吃？</h2>
+                </div>
+                <span class="online-pill" id="aiModeBadge"><i aria-hidden="true"></i> 准备中</span>
+              </div>
+
+              <div
+                class="chat-messages"
+                id="chatMessages"
+                role="log"
+                aria-live="polite"
+                aria-label="聊天记录"
+              ></div>
+
+              <div class="prompt-row" id="promptRow" aria-label="快捷提问"></div>
+
+              <form class="chat-composer" id="chatForm">
+                <label class="sr-only" for="chatInput">描述你想做的菜</label>
+                <textarea
+                  id="chatInput"
+                  rows="3"
+                  maxlength="500"
+                  placeholder="例如：冰箱里有鸡胸肉、西兰花和蘑菇，两个人吃，减脂，30分钟"
+                ></textarea>
+                <div class="composer-footer">
+                  <span><kbd>Enter</kbd> 发送 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 换行</span>
+                  <button class="send-button" id="sendButton" type="submit" aria-label="发送消息">
+                    <span>发送</span>
+                    <i aria-hidden="true">↑</i>
+                  </button>
+                </div>
+              </form>
+              <p class="chat-disclaimer">
+                DeepSeek 不可用时会自动切换本地菜谱引擎；生肉、海鲜和鸡蛋请彻底加热。
+              </p>
+            </aside>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <p>灶见 · 把每一顿饭认真做好</p>
+        <p>SQLite 会话记录 · DeepSeek 智能问答 · 本地菜谱兜底</p>
+      </footer>
+    </div>
+
+    <dialog class="recipe-dialog" id="recipeDialog" aria-labelledby="dialogTitle">
+      <button class="dialog-close" id="dialogClose" type="button" aria-label="关闭菜谱详情">
+        ×
+      </button>
+      <div id="recipeDetail"></div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <noscript>请启用 JavaScript 以使用灶见菜谱服务。</noscript>
+    <script src="./app.js" defer></script>
+  </body>
+</html>

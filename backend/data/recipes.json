@@ -1,0 +1,713 @@
+{
+  "version": 1,
+  "curated_at": "2026-12-14",
+  "recipes": [
+    {
+      "id": "gongbao-jiding",
+      "name": "宫保鸡丁",
+      "aliases": ["宫爆鸡丁"],
+      "icon": "🥜",
+      "summary": "鸡丁滑嫩、花生香脆，酸甜微辣的经典川味下饭菜。",
+      "cuisine": "川菜",
+      "difficulty": "中等",
+      "time_minutes": 25,
+      "servings": 2,
+      "tags": ["下饭", "高蛋白", "微辣"],
+      "ingredients": [
+        {"name": "鸡腿肉", "amount": "350克"},
+        {"name": "花生米", "amount": "60克"},
+        {"name": "黄瓜", "amount": "半根"},
+        {"name": "干辣椒", "amount": "8个"},
+        {"name": "葱", "amount": "2根"}
+      ],
+      "seasonings": [
+        {"name": "生抽", "amount": "1.5汤匙"},
+        {"name": "香醋", "amount": "1汤匙"},
+        {"name": "白糖", "amount": "1汤匙"},
+        {"name": "淀粉", "amount": "1茶匙"},
+        {"name": "花椒", "amount": "1小把"}
+      ],
+      "steps": [
+        "鸡腿肉去骨切丁，加一半生抽、少许盐和淀粉抓匀，腌10分钟。",
+        "生抽、香醋、白糖、少许淀粉和两汤匙清水调成碗汁。",
+        "冷锅小火把花生米炒香，盛出放凉。热锅放油，下鸡丁快速滑炒至变色后盛出。",
+        "锅中留底油，下干辣椒和花椒炒香，放葱段、黄瓜丁和鸡丁翻炒。",
+        "倒入碗汁，大火快速收汁，关火后拌入花生米。"
+      ],
+      "tips": [
+        "花生米最后再放，能保持酥脆。",
+        "鸡丁不要久炒，完全变白后再回锅调味即可。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=宫保鸡丁"
+    },
+    {
+      "id": "mapo-tofu",
+      "name": "麻婆豆腐",
+      "aliases": ["麻辣豆腐"],
+      "icon": "🌶️",
+      "summary": "豆腐嫩滑、肉末酥香，麻辣鲜香又不复杂的川味名菜。",
+      "cuisine": "川菜",
+      "difficulty": "简单",
+      "time_minutes": 20,
+      "servings": 2,
+      "tags": ["下饭", "快手", "辣"],
+      "ingredients": [
+        {"name": "豆腐", "amount": "1盒（约400克）"},
+        {"name": "猪肉末", "amount": "100克"},
+        {"name": "葱", "amount": "2根"},
+        {"name": "蒜", "amount": "2瓣"}
+      ],
+      "seasonings": [
+        {"name": "郫县豆瓣酱", "amount": "1汤匙"},
+        {"name": "生抽", "amount": "1茶匙"},
+        {"name": "花椒粉", "amount": "少许"},
+        {"name": "淀粉", "amount": "1茶匙"}
+      ],
+      "steps": [
+        "豆腐切小方块，放入淡盐水中浸泡5分钟；淀粉加少量清水调匀。",
+        "锅中放油，下肉末炒散至微焦，加入蒜末和豆瓣酱炒出红油。",
+        "加入一小碗清水和生抽，放入豆腐，中小火煮3分钟。",
+        "分两次淋入水淀粉，轻推豆腐使汤汁均匀变浓。",
+        "出锅撒葱花和花椒粉。"
+      ],
+      "tips": [
+        "用锅铲推豆腐，少翻动，避免碎块。",
+        "豆瓣酱较咸，生抽和盐要最后按口味补。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=麻婆豆腐"
+    },
+    {
+      "id": "tomato-eggs",
+      "name": "番茄炒蛋",
+      "aliases": ["西红柿炒鸡蛋", "番茄炒鸡蛋"],
+      "icon": "🍅",
+      "summary": "酸甜多汁的国民家常菜，十几分钟就能端上桌。",
+      "cuisine": "家常菜",
+      "difficulty": "简单",
+      "time_minutes": 12,
+      "servings": 2,
+      "tags": ["快手", "下饭", "新手友好"],
+      "ingredients": [
+        {"name": "番茄", "amount": "2个"},
+        {"name": "鸡蛋", "amount": "3个"},
+        {"name": "葱", "amount": "1根"}
+      ],
+      "seasonings": [
+        {"name": "食用油", "amount": "2汤匙"},
+        {"name": "盐", "amount": "适量"},
+        {"name": "白糖", "amount": "半茶匙"}
+      ],
+      "steps": [
+        "番茄切块，鸡蛋加一小撮盐打散，葱切成葱花。",
+        "锅烧热后放一半食用油，倒入蛋液，凝固成大块后立即盛出。",
+        "补少量油，下番茄中火翻炒，加盐和白糖炒到番茄出汁。",
+        "倒回鸡蛋，快速翻匀，撒葱花后出锅。"
+      ],
+      "tips": [
+        "鸡蛋刚凝固就盛出，回锅后才不会变老。",
+        "番茄成熟度低时可以加一汤匙清水帮助出汁。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=番茄炒蛋"
+    },
+    {
+      "id": "red-braised-pork",
+      "name": "红烧肉",
+      "aliases": ["家常红烧肉"],
+      "icon": "🥩",
+      "summary": "肥而不腻、酱香浓郁，适合周末慢慢炖的一锅菜。",
+      "cuisine": "家常菜",
+      "difficulty": "中等",
+      "time_minutes": 75,
+      "servings": 4,
+      "tags": ["下饭", "宴客", "炖菜"],
+      "ingredients": [
+        {"name": "五花肉", "amount": "600克"},
+        {"name": "姜", "amount": "4片"},
+        {"name": "葱", "amount": "2根"}
+      ],
+      "seasonings": [
+        {"name": "冰糖", "amount": "25克"},
+        {"name": "生抽", "amount": "2汤匙"},
+        {"name": "老抽", "amount": "1茶匙"},
+        {"name": "料酒", "amount": "1汤匙"},
+        {"name": "八角", "amount": "1个"}
+      ],
+      "steps": [
+        "五花肉切3厘米方块，冷水下锅，加姜片和料酒焯水，撇去浮沫后沥干。",
+        "锅中放少量油和冰糖，小火熬到焦糖色，放五花肉翻匀上色。",
+        "加入葱姜、八角、生抽和老抽炒香，倒入没过肉块的热水。",
+        "大火煮开后转小火，盖盖炖50分钟，中途翻动一两次。",
+        "开盖转大火收汁，汤汁浓亮后关火。"
+      ],
+      "tips": [
+        "加水时用热水，避免肉块突然收缩变柴。",
+        "收汁阶段要勤翻动，糖分较高容易糊锅。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=红烧肉"
+    },
+    {
+      "id": "yuxiang-pork",
+      "name": "鱼香肉丝",
+      "aliases": ["鱼香猪肉丝"],
+      "icon": "🥢",
+      "summary": "没有鱼却有鱼香，酸甜咸辣集中在一盘肉丝里。",
+      "cuisine": "川菜",
+      "difficulty": "中等",
+      "time_minutes": 22,
+      "servings": 2,
+      "tags": ["下饭", "酸甜", "微辣"],
+      "ingredients": [
+        {"name": "里脊肉", "amount": "300克"},
+        {"name": "木耳", "amount": "60克"},
+        {"name": "胡萝卜", "amount": "半根"},
+        {"name": "青椒", "amount": "1个"}
+      ],
+      "seasonings": [
+        {"name": "剁椒", "amount": "1汤匙"},
+        {"name": "生抽", "amount": "1汤匙"},
+        {"name": "香醋", "amount": "1.5汤匙"},
+        {"name": "白糖", "amount": "1汤匙"},
+        {"name": "淀粉", "amount": "1茶匙"}
+      ],
+      "steps": [
+        "里脊切丝，加少许盐、生抽和淀粉抓匀；木耳、胡萝卜和青椒切丝。",
+        "生抽、香醋、白糖、淀粉和清水调成鱼香汁。",
+        "热锅放油，下肉丝快速滑散，变色后盛出。",
+        "锅中放蒜末和剁椒炒香，加入配菜翻炒至断生。",
+        "倒回肉丝和鱼香汁，大火翻炒收汁。"
+      ],
+      "tips": [
+        "鱼香味的核心是酸甜平衡，调汁后可以先尝一下。",
+        "肉丝切得均匀更容易快速炒熟。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=鱼香肉丝"
+    },
+    {
+      "id": "twice-cooked-pork",
+      "name": "回锅肉",
+      "aliases": ["川味回锅肉"],
+      "icon": "🍖",
+      "summary": "肉片卷曲微焦，豆瓣酱和蒜苗带来浓烈的下饭香气。",
+      "cuisine": "川菜",
+      "difficulty": "中等",
+      "time_minutes": 35,
+      "servings": 3,
+      "tags": ["下饭", "微辣", "经典"],
+      "ingredients": [
+        {"name": "五花肉", "amount": "400克"},
+        {"name": "青椒", "amount": "2个"},
+        {"name": "蒜苗", "amount": "3根"},
+        {"name": "姜", "amount": "3片"}
+      ],
+      "seasonings": [
+        {"name": "郫县豆瓣酱", "amount": "1汤匙"},
+        {"name": "甜面酱", "amount": "1茶匙"},
+        {"name": "料酒", "amount": "1汤匙"},
+        {"name": "白糖", "amount": "半茶匙"}
+      ],
+      "steps": [
+        "五花肉冷水下锅，加姜片和料酒煮至筷子能插入肉皮，捞出放凉切薄片。",
+        "锅中少油，放肉片中火煸炒至出油、边缘微卷。",
+        "加入豆瓣酱和甜面酱炒出红油，放少量白糖平衡咸味。",
+        "下青椒和蒜苗大火翻炒至断生，快速出锅。"
+      ],
+      "tips": [
+        "肉煮好后放凉再切，更容易切薄。",
+        "豆瓣酱本身很咸，通常不需要再放盐。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=回锅肉"
+    },
+    {
+      "id": "cola-chicken-wings",
+      "name": "可乐鸡翅",
+      "aliases": ["可乐翅"],
+      "icon": "🍗",
+      "summary": "咸甜酱汁裹住鸡翅，做法简单，很受孩子欢迎。",
+      "cuisine": "家常菜",
+      "difficulty": "简单",
+      "time_minutes": 35,
+      "servings": 3,
+      "tags": ["下饭", "新手友好", "甜咸"],
+      "ingredients": [
+        {"name": "鸡翅", "amount": "10个"},
+        {"name": "姜", "amount": "4片"},
+        {"name": "可乐", "amount": "330毫升"}
+      ],
+      "seasonings": [
+        {"name": "生抽", "amount": "2汤匙"},
+        {"name": "老抽", "amount": "半茶匙"},
+        {"name": "料酒", "amount": "1汤匙"}
+      ],
+      "steps": [
+        "鸡翅两面划两刀，冷水下锅，加姜片和料酒焯水，捞出擦干。",
+        "平底锅少油，把鸡翅两面煎至微黄。",
+        "加入生抽、老抽和可乐，大火煮开后转中小火焖20分钟。",
+        "开盖转大火收汁，酱汁均匀裹住鸡翅即可。"
+      ],
+      "tips": [
+        "可乐已经含糖，不需要额外加冰糖。",
+        "收汁到锅底只剩薄薄一层时最合适。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=可乐鸡翅"
+    },
+    {
+      "id": "hot-sour-potato",
+      "name": "酸辣土豆丝",
+      "aliases": ["醋溜土豆丝", "酸辣土豆"],
+      "icon": "🥔",
+      "summary": "清脆爽口、酸辣开胃，十几分钟就能做好的快手菜。",
+      "cuisine": "家常菜",
+      "difficulty": "简单",
+      "time_minutes": 15,
+      "servings": 2,
+      "tags": ["快手", "清淡", "素食"],
+      "ingredients": [
+        {"name": "土豆", "amount": "2个"},
+        {"name": "青椒", "amount": "1个"},
+        {"name": "干辣椒", "amount": "4个"}
+      ],
+      "seasonings": [
+        {"name": "香醋", "amount": "1.5汤匙"},
+        {"name": "盐", "amount": "适量"},
+        {"name": "花椒", "amount": "少许"}
+      ],
+      "steps": [
+        "土豆切细丝，用清水冲洗两遍后浸泡5分钟，沥干；青椒切丝。",
+        "锅烧热放油，下花椒和干辣椒小火炒香。",
+        "转大火放土豆丝和青椒丝快速翻炒。",
+        "沿锅边淋入香醋，加盐翻匀，土豆丝刚熟就出锅。"
+      ],
+      "tips": [
+        "洗掉土豆表面淀粉，口感才脆。",
+        "醋分两次放，一次下锅时、一次出锅前会更香。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=酸辣土豆丝"
+    },
+    {
+      "id": "pepper-pork",
+      "name": "青椒肉丝",
+      "aliases": ["青椒炒肉丝"],
+      "icon": "🫑",
+      "summary": "肉丝嫩、青椒脆，咸鲜家常又非常下饭。",
+      "cuisine": "家常菜",
+      "difficulty": "简单",
+      "time_minutes": 18,
+      "servings": 2,
+      "tags": ["下饭", "快手", "高蛋白"],
+      "ingredients": [
+        {"name": "里脊肉", "amount": "250克"},
+        {"name": "青椒", "amount": "2个"},
+        {"name": "蒜", "amount": "2瓣"}
+      ],
+      "seasonings": [
+        {"name": "生抽", "amount": "1汤匙"},
+        {"name": "淀粉", "amount": "1茶匙"},
+        {"name": "盐", "amount": "适量"}
+      ],
+      "steps": [
+        "里脊切丝，加生抽、淀粉和少量食用油抓匀，腌10分钟。",
+        "青椒去籽切丝，蒜切末。",
+        "热锅放油，下肉丝快速滑散，变色后盛出。",
+        "锅中下蒜末和青椒丝大火翻炒，倒回肉丝，加盐炒匀出锅。"
+      ],
+      "tips": [
+        "腌肉时加一点油，滑炒时不容易粘连。",
+        "青椒保持大火短炒，口感更脆。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=青椒肉丝"
+    },
+    {
+      "id": "garlic-broccoli",
+      "name": "蒜蓉西兰花",
+      "aliases": ["蒜蓉花菜"],
+      "icon": "🥦",
+      "summary": "颜色翠绿、蒜香清爽，很适合搭配荤菜或减脂餐。",
+      "cuisine": "家常菜",
+      "difficulty": "简单",
+      "time_minutes": 12,
+      "servings": 2,
+      "tags": ["快手", "清淡", "减脂", "素食"],
+      "ingredients": [
+        {"name": "西兰花", "amount": "1颗"},
+        {"name": "蒜", "amount": "4瓣"}
+      ],
+      "seasonings": [
+        {"name": "盐", "amount": "适量"},
+        {"name": "蚝油", "amount": "1茶匙"},
+        {"name": "食用油", "amount": "1茶匙"}
+      ],
+      "steps": [
+        "西兰花切小朵，用淡盐水浸泡后冲洗干净；蒜切末。",
+        "水烧开，加少许盐和几滴油，西兰花焯水40秒后捞出。",
+        "锅中放少量油，下蒜末小火炒香。",
+        "放西兰花大火翻炒，加盐和蚝油快速拌匀。"
+      ],
+      "tips": [
+        "焯水时间不要过长，捞出后可以不沥得太干。",
+        "减脂版可以省略蚝油，用黑胡椒和盐调味。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=蒜蓉西兰花"
+    },
+    {
+      "id": "steamed-sea-bass",
+      "name": "清蒸鲈鱼",
+      "aliases": ["清蒸鱼"],
+      "icon": "🐟",
+      "summary": "用蒸制保留鱼肉鲜嫩，是清淡口味和家庭聚餐的稳妥选择。",
+      "cuisine": "粤菜",
+      "difficulty": "中等",
+      "time_minutes": 25,
+      "servings": 3,
+      "tags": ["清淡", "高蛋白", "宴客"],
+      "ingredients": [
+        {"name": "鲈鱼", "amount": "1条（约600克）"},
+        {"name": "姜", "amount": "6片"},
+        {"name": "葱", "amount": "3根"}
+      ],
+      "seasonings": [
+        {"name": "蒸鱼豉油", "amount": "2汤匙"},
+        {"name": "料酒", "amount": "1汤匙"},
+        {"name": "食用油", "amount": "1汤匙"}
+      ],
+      "steps": [
+        "鲈鱼处理干净，擦干水分，两面划刀，鱼腹和表面放姜片并淋料酒。",
+        "蒸锅水开后放鱼，盖盖大火蒸8分钟，关火焖2分钟。",
+        "倒掉盘中蒸出的水，去掉旧姜片，铺上葱丝和新的姜丝。",
+        "沿盘边淋蒸鱼豉油，把烧热的食用油浇在葱姜上。"
+      ],
+      "tips": [
+        "鱼必须水开后再入锅，肉质更嫩。",
+        "蒸制时间按鱼的大小调整，厚鱼可多蒸1到2分钟。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=清蒸鲈鱼"
+    },
+    {
+      "id": "tomato-beef-brisket",
+      "name": "西红柿炖牛腩",
+      "aliases": ["番茄牛腩", "番茄炖牛腩"],
+      "icon": "🍲",
+      "summary": "番茄的酸甜融入牛腩，汤汁浓郁，适合一锅配饭或拌面。",
+      "cuisine": "家常菜",
+      "difficulty": "中等",
+      "time_minutes": 95,
+      "servings": 4,
+      "tags": ["炖菜", "下饭", "高蛋白"],
+      "ingredients": [
+        {"name": "牛腩", "amount": "500克"},
+        {"name": "番茄", "amount": "4个"},
+        {"name": "洋葱", "amount": "半个"},
+        {"name": "姜", "amount": "4片"}
+      ],
+      "seasonings": [
+        {"name": "番茄酱", "amount": "1汤匙"},
+        {"name": "生抽", "amount": "1汤匙"},
+        {"name": "盐", "amount": "适量"},
+        {"name": "料酒", "amount": "1汤匙"}
+      ],
+      "steps": [
+        "牛腩切块，冷水下锅加姜片和料酒焯水，洗净浮沫。",
+        "番茄一半切小丁、一半切大块，洋葱切丝。",
+        "锅中放油，下洋葱和一半番茄炒软，再加番茄酱炒出颜色。",
+        "加入牛腩、生抽和足量热水，煮开后转小火炖70分钟。",
+        "放入剩余番茄再炖10分钟，按口味加盐。"
+      ],
+      "tips": [
+        "番茄分两次加入，既有浓汤底也保留果肉口感。",
+        "牛腩炖到筷子能轻松插入即可。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=西红柿炖牛腩"
+    },
+    {
+      "id": "shrimp-scrambled-eggs",
+      "name": "虾仁滑蛋",
+      "aliases": ["虾仁炒蛋", "滑蛋虾仁"],
+      "icon": "🍤",
+      "summary": "蛋液软嫩、虾仁弹滑，调味清淡但鲜味十足。",
+      "cuisine": "粤菜",
+      "difficulty": "简单",
+      "time_minutes": 15,
+      "servings": 2,
+      "tags": ["快手", "高蛋白", "清淡"],
+      "ingredients": [
+        {"name": "虾仁", "amount": "200克"},
+        {"name": "鸡蛋", "amount": "3个"},
+        {"name": "葱", "amount": "1根"}
+      ],
+      "seasonings": [
+        {"name": "盐", "amount": "适量"},
+        {"name": "白胡椒粉", "amount": "少许"},
+        {"name": "淀粉", "amount": "半茶匙"}
+      ],
+      "steps": [
+        "虾仁去虾线，擦干后加少许盐、白胡椒粉和淀粉腌10分钟。",
+        "鸡蛋加少许盐打散，可加一汤匙清水让口感更嫩。",
+        "热锅放油，虾仁炒到刚刚变红卷曲后盛出。",
+        "锅中转中小火，倒蛋液和虾仁，轻推至鸡蛋八成凝固，撒葱花。"
+      ],
+      "tips": [
+        "蛋液不要完全炒干，余温会继续加热。",
+        "虾仁擦干再腌，入锅不易出水。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=虾仁滑蛋"
+    },
+    {
+      "id": "braised-eggplant",
+      "name": "红烧茄子",
+      "aliases": ["家常烧茄子"],
+      "icon": "🍆",
+      "summary": "茄子软糯入味，酱汁浓而不腻，是常见的米饭搭档。",
+      "cuisine": "家常菜",
+      "difficulty": "简单",
+      "time_minutes": 25,
+      "servings": 2,
+      "tags": ["下饭", "素食", "经典"],
+      "ingredients": [
+        {"name": "茄子", "amount": "2根"},
+        {"name": "青椒", "amount": "1个"},
+        {"name": "蒜", "amount": "3瓣"}
+      ],
+      "seasonings": [
+        {"name": "生抽", "amount": "1汤匙"},
+        {"name": "蚝油", "amount": "1茶匙"},
+        {"name": "白糖", "amount": "半茶匙"},
+        {"name": "淀粉", "amount": "1茶匙"}
+      ],
+      "steps": [
+        "茄子切滚刀块，撒少量盐静置10分钟后挤掉水分；青椒切块。",
+        "生抽、蚝油、白糖、淀粉和清水调成碗汁。",
+        "锅中放比平时略多的油，把茄子煎到表面金黄、内部变软后盛出。",
+        "锅中留少油，炒香蒜末和青椒，倒回茄子并淋入碗汁。",
+        "大火快速收汁，茄子均匀裹上酱汁即可。"
+      ],
+      "tips": [
+        "茄子先撒盐能减少吸油。",
+        "煎代替油炸，家庭制作更省油。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=红烧茄子"
+    },
+    {
+      "id": "scallion-oil-noodles",
+      "name": "葱油拌面",
+      "aliases": ["葱油面"],
+      "icon": "🍜",
+      "summary": "葱香焦香融进酱油汁，一碗面就能快速解决一餐。",
+      "cuisine": "上海菜",
+      "difficulty": "简单",
+      "time_minutes": 18,
+      "servings": 2,
+      "tags": ["快手", "面食", "素食"],
+      "ingredients": [
+        {"name": "面条", "amount": "200克"},
+        {"name": "葱", "amount": "6根"}
+      ],
+      "seasonings": [
+        {"name": "生抽", "amount": "2汤匙"},
+        {"name": "老抽", "amount": "半茶匙"},
+        {"name": "白糖", "amount": "半茶匙"},
+        {"name": "食用油", "amount": "3汤匙"}
+      ],
+      "steps": [
+        "葱切成长段，生抽、老抽和白糖混合成调味汁。",
+        "冷锅放油和葱段，小火慢炸至葱段金黄焦香。",
+        "关火稍微降温后倒入调味汁，重新小火煮至冒泡。",
+        "面条煮熟后沥干，趁热拌入葱油和酱汁，放上焦葱。"
+      ],
+      "tips": [
+        "葱油一定小火慢熬，避免葱段发苦。",
+        "面条保留一点煮面水更容易拌匀。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=葱油拌面"
+    },
+    {
+      "id": "yangzhou-fried-rice",
+      "name": "扬州炒饭",
+      "aliases": ["什锦蛋炒饭"],
+      "icon": "🍚",
+      "summary": "米饭粒粒分明，鸡蛋、虾仁和蔬菜搭配丰富。",
+      "cuisine": "淮扬菜",
+      "difficulty": "简单",
+      "time_minutes": 18,
+      "servings": 2,
+      "tags": ["快手", "主食", "新手友好"],
+      "ingredients": [
+        {"name": "米饭", "amount": "2碗"},
+        {"name": "鸡蛋", "amount": "2个"},
+        {"name": "虾仁", "amount": "100克"},
+        {"name": "胡萝卜", "amount": "半根"},
+        {"name": "青豆", "amount": "60克"}
+      ],
+      "seasonings": [
+        {"name": "盐", "amount": "适量"},
+        {"name": "白胡椒粉", "amount": "少许"},
+        {"name": "食用油", "amount": "2汤匙"}
+      ],
+      "steps": [
+        "米饭提前拨散，鸡蛋打散，胡萝卜切小丁，虾仁切小段。",
+        "热锅放油，鸡蛋炒成小块后盛出。",
+        "锅中放虾仁、胡萝卜和青豆炒熟。",
+        "加入米饭大火翻炒至松散，再倒回鸡蛋。",
+        "加盐和白胡椒粉，翻炒均匀后出锅。"
+      ],
+      "tips": [
+        "隔夜饭水分较少，更容易炒得粒粒分明。",
+        "米饭下锅后用铲子压散，不要一直加水。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=扬州炒饭"
+    },
+    {
+      "id": "mushroom-greens",
+      "name": "香菇青菜",
+      "aliases": ["香菇炒青菜", "香菇小白菜"],
+      "icon": "🍄",
+      "summary": "清爽鲜香的家常素菜，适合和肉类主菜一起搭配。",
+      "cuisine": "家常菜",
+      "difficulty": "简单",
+      "time_minutes": 12,
+      "servings": 2,
+      "tags": ["快手", "清淡", "素食", "减脂"],
+      "ingredients": [
+        {"name": "香菇", "amount": "6朵"},
+        {"name": "青菜", "amount": "300克"},
+        {"name": "蒜", "amount": "2瓣"}
+      ],
+      "seasonings": [
+        {"name": "盐", "amount": "适量"},
+        {"name": "生抽", "amount": "半汤匙"},
+        {"name": "食用油", "amount": "1茶匙"}
+      ],
+      "steps": [
+        "香菇洗净切片，青菜洗净沥水，蒜切末。",
+        "锅中放少量油，下蒜末和香菇炒到微软、出香味。",
+        "先放青菜梗翻炒，再放菜叶，大火快速炒软。",
+        "加盐和生抽，翻匀后立即出锅。"
+      ],
+      "tips": [
+        "香菇先炒出香味，整道菜会更有层次。",
+        "青菜下锅后保持大火，减少出水。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=香菇青菜"
+    },
+    {
+      "id": "winter-melon-rib-soup",
+      "name": "冬瓜排骨汤",
+      "aliases": ["排骨冬瓜汤"],
+      "icon": "🥣",
+      "summary": "汤清味鲜、冬瓜软嫩，适合一家人分享的清淡汤品。",
+      "cuisine": "家常菜",
+      "difficulty": "简单",
+      "time_minutes": 70,
+      "servings": 4,
+      "tags": ["清汤", "清淡", "宴客"],
+      "ingredients": [
+        {"name": "排骨", "amount": "500克"},
+        {"name": "冬瓜", "amount": "500克"},
+        {"name": "姜", "amount": "4片"},
+        {"name": "葱", "amount": "2根"}
+      ],
+      "seasonings": [
+        {"name": "料酒", "amount": "1汤匙"},
+        {"name": "盐", "amount": "适量"},
+        {"name": "白胡椒粉", "amount": "少许"}
+      ],
+      "steps": [
+        "排骨冷水下锅，加一半姜片和料酒焯水，捞出洗净。",
+        "汤锅放排骨、剩余姜片和足量清水，大火煮开后转小火炖45分钟。",
+        "冬瓜去皮切厚块，放入汤中继续煮15分钟。",
+        "冬瓜变透明后加盐和白胡椒粉，撒葱花。"
+      ],
+      "tips": [
+        "中途加水要加热水，汤味更稳定。",
+        "冬瓜后放，避免炖得过烂。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=冬瓜排骨汤"
+    },
+    {
+      "id": "smashed-cucumber",
+      "name": "凉拌黄瓜",
+      "aliases": ["拍黄瓜", "蒜泥黄瓜"],
+      "icon": "🥒",
+      "summary": "清脆爽口的常备凉菜，五分钟就能完成。",
+      "cuisine": "家常菜",
+      "difficulty": "简单",
+      "time_minutes": 8,
+      "servings": 2,
+      "tags": ["快手", "清淡", "素食", "减脂"],
+      "ingredients": [
+        {"name": "黄瓜", "amount": "2根"},
+        {"name": "蒜", "amount": "3瓣"}
+      ],
+      "seasonings": [
+        {"name": "生抽", "amount": "1汤匙"},
+        {"name": "香醋", "amount": "1汤匙"},
+        {"name": "香油", "amount": "半茶匙"},
+        {"name": "白糖", "amount": "少许"}
+      ],
+      "steps": [
+        "黄瓜拍裂后切段，加一小撮盐拌匀，静置5分钟。",
+        "蒜切末，和生抽、香醋、香油、白糖混合成料汁。",
+        "倒掉黄瓜渗出的水，淋上料汁拌匀即可。"
+      ],
+      "tips": [
+        "先拍再切，黄瓜更容易吸收调味汁。",
+        "拌好后冷藏10分钟更清爽。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=凉拌黄瓜"
+    },
+    {
+      "id": "di-san-xian",
+      "name": "地三鲜",
+      "aliases": ["东北地三鲜"],
+      "icon": "🫛",
+      "summary": "茄子、土豆和青椒组合出的东北经典素菜，酱香浓郁。",
+      "cuisine": "东北菜",
+      "difficulty": "中等",
+      "time_minutes": 28,
+      "servings": 3,
+      "tags": ["下饭", "素食", "经典"],
+      "ingredients": [
+        {"name": "茄子", "amount": "1根"},
+        {"name": "土豆", "amount": "1个"},
+        {"name": "青椒", "amount": "2个"},
+        {"name": "蒜", "amount": "3瓣"}
+      ],
+      "seasonings": [
+        {"name": "生抽", "amount": "1.5汤匙"},
+        {"name": "蚝油", "amount": "1茶匙"},
+        {"name": "白糖", "amount": "半茶匙"},
+        {"name": "淀粉", "amount": "1茶匙"}
+      ],
+      "steps": [
+        "茄子、土豆和青椒切滚刀块，茄子撒少量盐静置后挤水。",
+        "生抽、蚝油、白糖、淀粉和清水调成碗汁。",
+        "锅中放少许油，分别把土豆和茄子煎至表面金黄、内部变软。",
+        "爆香蒜末，加入青椒、土豆和茄子翻炒。",
+        "淋入碗汁，大火收至均匀裹汁。"
+      ],
+      "tips": [
+        "土豆先煎再炒，口感外焦里糯。",
+        "分开煎食材可以避免吸油不均。"
+      ],
+      "source": "公开家常菜做法整理",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=地三鲜"
+    }
+  ]
+}
