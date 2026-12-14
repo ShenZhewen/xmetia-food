@@ -62,6 +62,22 @@ DEFAULT_SOURCES: tuple[SourceProfile, ...] = (
         overseas=True,
     ),
     SourceProfile(
+        code="madewithlau",
+        domain="www.madewithlau.com",
+        sitemap_url="https://www.madewithlau.com/sitemap.xml",
+        url_pattern="/recipes/",
+        delay_seconds=8,
+        overseas=True,
+    ),
+    SourceProfile(
+        code="wokandkin",
+        domain="www.wokandkin.com",
+        sitemap_url="https://www.wokandkin.com/post-sitemap.xml",
+        url_pattern="wokandkin.com/",
+        delay_seconds=6,
+        overseas=True,
+    ),
+    SourceProfile(
         code="epicurious",
         domain="www.epicurious.com",
         sitemap_url="https://www.epicurious.com/sitemap.xml",

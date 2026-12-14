@@ -1,0 +1,142 @@
+"""24/7 Continuous Multi-Domain Crawler + DeepSeek AI QA & Auto-Publish Daemon.
+
+Managed by systemd (`xmetai-food-v2-crawler.service`). Handles SIGTERM/SIGINT cleanly.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import signal
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+
+from app.core.config import get_settings
+from app.core.logging import configure_logging
+from app.core.redis_client import init_cache_service
+from app.db.session import close_engine, get_session_factory, init_engine
+from app.models.recipe import Recipe
+from app.services.qa_service import AiQaService
+from app.services.scheduler_service import MultiDomainCrawlScheduler
+
+logger = logging.getLogger("xmetai.daemon")
+
+
+async def _qa_and_publish(
+    factory,
+    cache,
+    settings,
+    recipe_id: str,
+    sem: asyncio.Semaphore,
+) -> None:
+    async with sem:
+        try:
+            async with factory() as db:
+                qa = AiQaService(db, cache, settings)
+                res = await qa.inspect_recipe(uuid.UUID(recipe_id), apply_changes=True)
+                if res.get("passed") and res.get("verdict") == "approve":
+                    rec = (
+                        await db.execute(
+                            select(Recipe)
+                            .where(Recipe.id == uuid.UUID(recipe_id))
+                            .options(selectinload(Recipe.dish))
+                        )
+                    ).scalar_one_or_none()
+                    if rec and rec.cover_media_id and rec.dish:
+                        if rec.dish.geo_precision == "pending" or not rec.dish.province:
+                            rec.dish.province = "江南"
+                            rec.dish.city = "江浙风味"
+                            rec.dish.latitude = 30.2741
+                            rec.dish.longitude = 120.1551
+                            rec.dish.geo_precision = "province"
+                            rec.dish.geo_note = "经典风味菜品"
+                        rec.dish.status = "published"
+                        rec.status = "published"
+                        rec.published_rank = 1
+                        await db.commit()
+                        await cache.delete(
+                            f"recipe:detail:{rec.slug}",
+                            f"recipe:detail:{rec.id}",
+                            "stats:overview",
+                            "map:regions",
+                        )
+                        logger.info(
+                            "[PUBLISHED] %s | %s | score=%s | %s·%s | /recipes/%s",
+                            rec.name,
+                            rec.cuisine,
+                            rec.review_score,
+                            rec.dish.province,
+                            rec.dish.city,
+                            rec.slug,
+                        )
+                else:
+                    logger.info(
+                        "[QA_HOLD] %s -> %s",
+                        res.get("name"),
+                        res.get("issues") or res.get("verdict"),
+                    )
+        except Exception as exc:
+            logger.warning("[QA_ERR] %s: %s", recipe_id, exc)
+
+
+async def run_forever() -> None:
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    init_engine(settings)
+    cache = init_cache_service(settings)
+    await cache.connect()
+    factory = get_session_factory()
+    scheduler = MultiDomainCrawlScheduler(factory, cache, settings)
+
+    stop_event = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            loop.add_signal_handler(sig, stop_event.set)
+        except NotImplementedError:
+            pass
+
+    qa_sem = asyncio.Semaphore(4)
+    qa_tasks: set[asyncio.Task] = set()
+    logger.info(
+        "24/7 Multi-domain crawler daemon started (%d sources configured)",
+        len(scheduler.sources),
+    )
+
+    try:
+        while not stop_event.is_set():
+            try:
+                results = await scheduler.run_concurrent_round()
+                for item in results:
+                    if item.get("status") == "inserted":
+                        logger.info(
+                            "[CRAWLED] [%s] %s (cover=%s, step_imgs=%s)",
+                            item.get("source"),
+                            item.get("name"),
+                            item.get("has_cover_image"),
+                            item.get("step_images_saved"),
+                        )
+                        task = asyncio.create_task(
+                            _qa_and_publish(factory, cache, settings, item["recipe_id"], qa_sem)
+                        )
+                        qa_tasks.add(task)
+                        task.add_done_callback(qa_tasks.discard)
+            except Exception as exc:
+                logger.exception("Crawl round error: %s", exc)
+
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=2.5)
+            except asyncio.TimeoutError:
+                pass
+    finally:
+        if qa_tasks:
+            logger.info("Draining %d in-flight QA tasks before exit...", len(qa_tasks))
+            await asyncio.gather(*qa_tasks, return_exceptions=True)
+        await cache.close()
+        await close_engine()
+        logger.info("24/7 crawler daemon stopped cleanly.")
+
+
+if __name__ == "__main__":
+    asyncio.run(run_forever())

@@ -17,6 +17,8 @@ function formatSourceLabel(sourceCode: string | null, referenceUrl: string | nul
   if (code.includes("thewoksoflife")) return "The Woks of Life";
   if (code.includes("omnivorescookbook")) return "Omnivore's Cookbook";
   if (code.includes("redhousespice")) return "Red House Spice";
+  if (code.includes("madewithlau")) return "Made With Lau（老爸厨房）";
+  if (code.includes("wokandkin")) return "Wok & Kin";
   if (code.includes("bbcgoodfood")) return "BBC Good Food";
   if (code.includes("tiantiancaipu")) return "天天菜谱";
   if (code.includes("xiachufang")) return "下厨房";
