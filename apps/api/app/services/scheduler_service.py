@@ -26,15 +26,15 @@ class SourceProfile:
     overseas: bool = False
 
 
-# Each site gets its own independent queue & polite cooldown window.
-# While one site is cooling down, async workers immediately crawl other ready sites.
+# Each site gets its own independent Redis queue, seen-URL dedup set,
+# sitemap cursor, and polite cooldown window.
 DEFAULT_SOURCES: tuple[SourceProfile, ...] = (
     SourceProfile(
         code="douguo",
         domain="www.douguo.com",
         sitemap_url="https://www.douguo.com/sitemap/pc/sitemap-book1.xml.gz",
         url_pattern="/cookbook/",
-        delay_seconds=12,
+        delay_seconds=8,
         overseas=False,
     ),
     SourceProfile(
@@ -46,31 +46,42 @@ DEFAULT_SOURCES: tuple[SourceProfile, ...] = (
         overseas=False,
     ),
     SourceProfile(
-        code="meishichina",
-        domain="home.meishichina.com",
-        sitemap_url="https://home.meishichina.com/sitemap.xml",
-        url_pattern="/recipe-",
-        delay_seconds=8,
-        overseas=False,
-    ),
-    SourceProfile(
         code="epicurious",
         domain="www.epicurious.com",
         sitemap_url="https://www.epicurious.com/sitemap.xml",
         url_pattern="/recipes/",
-        delay_seconds=10,
+        delay_seconds=8,
+        overseas=True,
+    ),
+    SourceProfile(
+        code="bonappetit",
+        domain="www.bonappetit.com",
+        sitemap_url="https://www.bonappetit.com/sitemap.xml",
+        url_pattern="/recipe/",
+        delay_seconds=8,
+        overseas=True,
+    ),
+    SourceProfile(
+        code="allrecipes",
+        domain="www.allrecipes.com",
+        sitemap_url="https://www.allrecipes.com/sitemap.xml",
+        url_pattern="/recipe/",
+        delay_seconds=8,
         overseas=True,
     ),
 )
 
 
 class MultiDomainCrawlScheduler:
-    """Non-blocking multi-site concurrent crawler.
+    """Non-blocking multi-site concurrent crawler with persistent URL deduplication.
 
-    Strategy:
-    - Single domain is strictly paced via per-domain Redis cooldown (`cooldown:{domain}`).
-    - Across domains, all ready (non-cooling, non-circuit-open) sites run concurrently
-      via `asyncio.gather`, so waiting on Site A never blocks crawling Site B / C / D.
+    Ordering & Deduplication guarantees:
+    1. Sitemap URLs are ordered newest-first (higher IDs first for better photo coverage)
+       and paginated via a persistent Redis offset cursor (`crawl_cursor:{source}`).
+    2. Every enqueued URL is permanently recorded in Redis Set `crawl_seen:{source}` so
+       the same URL is NEVER crawled twice.
+    3. Database `crawl_documents(url, content_hash)` and `recipes.content_fingerprint`
+       provide 2nd and 3rd layers of permanent deduplication.
     """
 
     def __init__(
@@ -84,6 +95,7 @@ class MultiDomainCrawlScheduler:
         self.cache = cache
         self.settings = settings or get_settings()
         self.sources = sources
+        self._mem_seen: dict[str, set[str]] = {}
 
     async def is_domain_ready(self, source: SourceProfile) -> bool:
         if source.overseas and not self.settings.crawl_proxy_overseas:
@@ -101,8 +113,28 @@ class MultiDomainCrawlScheduler:
             ttl_seconds=max(2, source.delay_seconds),
         )
 
+    async def mark_url_seen(self, source_code: str, url: str) -> bool:
+        """Return True if URL is new (not seen before), False if duplicate."""
+        redis_client = getattr(self.cache, "_redis", None)
+        if redis_client is not None:
+            seen_key = f"{self.cache.NAMESPACE}:crawl_seen:{source_code}"
+            added = await redis_client.sadd(seen_key, url)
+            return bool(added)
+        bucket = self._mem_seen.setdefault(source_code, set())
+        if url in bucket:
+            return False
+        bucket.add(url)
+        return True
+
+    async def filter_unseen_urls(self, source_code: str, urls: list[str]) -> list[str]:
+        fresh: list[str] = []
+        for u in urls:
+            if await self.mark_url_seen(source_code, u):
+                fresh.append(u)
+        return fresh
+
     async def pop_next_url(self, source: SourceProfile) -> str | None:
-        """Pop one URL from this source's Redis queue; refresh from sitemap if empty."""
+        """Pop one unseen URL from this source's Redis queue; advance sitemap cursor if empty."""
         redis_client = getattr(self.cache, "_redis", None)
         if redis_client is None:
             return None
@@ -111,19 +143,22 @@ class MultiDomainCrawlScheduler:
         if url:
             return str(url)
 
-        discovered = await self._discover_urls(source, limit=200)
-        if not discovered:
+        discovered = await self._discover_next_batch(source, batch_size=200)
+        fresh = await self.filter_unseen_urls(source.code, discovered)
+        if not fresh:
             return None
-        await redis_client.rpush(q_key, *discovered[1:])
-        return discovered[0]
+        if len(fresh) > 1:
+            await redis_client.rpush(q_key, *fresh[1:])
+        return fresh[0]
 
-    async def _discover_urls(self, source: SourceProfile, limit: int = 200) -> list[str]:
+    async def _discover_next_batch(self, source: SourceProfile, batch_size: int = 200) -> list[str]:
         proxy = (
             self.settings.crawl_proxy_overseas
             if source.overseas
             else self.settings.crawl_proxy_domestic
         ) or None
         attempts = [proxy, None] if proxy else [None]
+        matched: list[str] = []
         for p in attempts:
             try:
                 async with httpx.AsyncClient(
@@ -141,11 +176,42 @@ class MultiDomainCrawlScheduler:
                         else resp.text
                     )
                     locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", raw)
+                    # Handle nested sitemap index shards (e.g. epicurious / tiantiancaipu)
+                    shards = [u for u in locs if u.endswith((".xml", ".xml.gz"))]
+                    if shards and not any(source.url_pattern in u for u in locs):
+                        cursor_state = await self.cache.get_json(f"shard_cursor:{source.code}") or {"idx": 0}
+                        idx = int(cursor_state["idx"]) % len(shards)
+                        await self.cache.set_json(
+                            f"shard_cursor:{source.code}", {"idx": idx + 1}, ttl_seconds=86400 * 30
+                        )
+                        shard_resp = await client.get(shards[idx])
+                        if shard_resp.status_code == 200:
+                            sraw = (
+                                gzip.decompress(shard_resp.content).decode("utf-8", "ignore")
+                                if shards[idx].endswith(".gz")
+                                else shard_resp.text
+                            )
+                            locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", sraw)
                     matched = [u for u in locs if source.url_pattern in u]
-                    return matched[-limit:]
+                    break
             except Exception as exc:
                 logger.debug("Sitemap discovery retry for %s (proxy=%s): %s", source.code, bool(p), exc)
-        return []
+
+        if not matched:
+            return []
+
+        # Newest-first (reverse order) with persistent offset cursor
+        ordered = list(reversed(matched))
+        cursor_key = f"crawl_cursor:{source.code}"
+        state = await self.cache.get_json(cursor_key) or {"offset": 0}
+        offset = int(state.get("offset", 0))
+        if offset >= len(ordered):
+            return []
+        batch = ordered[offset : offset + batch_size]
+        await self.cache.set_json(
+            cursor_key, {"offset": offset + len(batch)}, ttl_seconds=86400 * 30
+        )
+        return batch
 
     async def _crawl_one_for_source(self, source: SourceProfile) -> dict[str, Any]:
         url = await self.pop_next_url(source)
@@ -159,7 +225,7 @@ class MultiDomainCrawlScheduler:
             return res
 
     async def run_concurrent_round(self) -> list[dict[str, Any]]:
-        """Dispatch 1 URL per ready domain concurrently without ever blocking on cooldowns."""
+        """Dispatch 1 unseen URL per ready domain concurrently without blocking on cooldowns."""
         ready_sources = [s for s in self.sources if await self.is_domain_ready(s)]
         if not ready_sources:
             return []

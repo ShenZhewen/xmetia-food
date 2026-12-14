@@ -48,7 +48,15 @@ STEP_IMG_RE = re.compile(
     re.IGNORECASE,
 )
 TAG_STRIP_RE = re.compile(r"<[^>]+>")
+TITLE_PREFIX_RE = re.compile(
+    r"^(?:【[^】]+】|\[[^\]]+\]|（[^）]+）|\([^)]+\)|早餐之|家常版|秘制|超好吃的|超下饭的|零失败)+\s*"
+)
 CAPTCHA_MARKERS = ("captcha", "verify you are human", "geetest", "验证码", "人机验证")
+
+
+def clean_recipe_title(raw_title: str) -> str:
+    cleaned = TITLE_PREFIX_RE.sub("", raw_title.strip()).strip()
+    return cleaned or raw_title.strip()
 
 
 def _clean_html_text(fragment: str) -> str:
@@ -378,7 +386,7 @@ class CrawlerService:
         if not schema:
             return {"status": "skipped", "reason": "no_recipe_data", "url": url}
 
-        name = str(schema.get("name") or "").strip()
+        name = clean_recipe_title(str(schema.get("name") or ""))
         raw_ingredients = [x for x in (schema.get("recipeIngredient") or []) if x]
         parsed_ingredients: list[tuple[str, str, str]] = []
         for entry in raw_ingredients:

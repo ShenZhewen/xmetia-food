@@ -156,3 +156,20 @@ def test_qa_rejects_parenthetical_ingredient_and_misclassified_drink() -> None:
     )
     assert any("括号修饰语" in i for i in issues)
     assert any("饮品茶饮" in i for i in issues)
+
+
+@pytest.mark.asyncio
+async def test_scheduler_url_deduplication_and_title_cleaner() -> None:
+    from app.core.redis_client import CacheAndRateLimitService
+    from app.services.crawler_service import clean_recipe_title
+    from app.services.scheduler_service import MultiDomainCrawlScheduler
+
+    assert clean_recipe_title("【膳食】凉拌麻辣口条") == "凉拌麻辣口条"
+    assert clean_recipe_title("早餐之青椒馄饨") == "青椒馄饨"
+
+    cache = CacheAndRateLimitService(None)
+    scheduler = MultiDomainCrawlScheduler(None, cache)
+    batch1 = await scheduler.filter_unseen_urls("douguo", ["https://a/1", "https://a/2", "https://a/1"])
+    assert batch1 == ["https://a/1", "https://a/2"]
+    batch2 = await scheduler.filter_unseen_urls("douguo", ["https://a/2", "https://a/3"])
+    assert batch2 == ["https://a/3"]
