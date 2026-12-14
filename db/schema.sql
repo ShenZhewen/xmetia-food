@@ -233,4 +233,34 @@ INSERT INTO recipe_sources (
     license_policy = EXCLUDED.license_policy,
     updated_at = NOW();
 
+INSERT INTO recipe_sources (
+    code,
+    name,
+    base_url,
+    domain,
+    robots_url,
+    sitemap_url,
+    crawl_delay_seconds,
+    license_policy,
+    terms_url,
+    enabled
+) VALUES (
+    'douguo-mobile',
+    '豆果美食移动版',
+    'https://m.douguo.com',
+    'm.douguo.com',
+    'http://m.douguo.com/robots.txt',
+    'https://www.douguo.com/sitemap/m/sitemap.xml',
+    4.0,
+    'reference-only',
+    'https://www.douguo.com',
+    TRUE
+) ON CONFLICT (code) DO UPDATE SET
+    name = EXCLUDED.name,
+    base_url = EXCLUDED.base_url,
+    domain = EXCLUDED.domain,
+    robots_url = EXCLUDED.robots_url,
+    crawl_delay_seconds = GREATEST(recipe_sources.crawl_delay_seconds, EXCLUDED.crawl_delay_seconds),
+    updated_at = NOW();
+
 COMMIT;

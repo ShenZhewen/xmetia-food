@@ -31,6 +31,13 @@ HTML = """
 
 
 class RecipeCrawlerTests(unittest.TestCase):
+    def test_split_numbered_mobile_instructions(self) -> None:
+        steps = RecipeCrawler.split_instruction_text(
+            "1、食材切块 2、热锅下油 3、翻炒调味后出锅"
+        )
+        self.assertEqual(len(steps), 3)
+        self.assertEqual(steps[1], "热锅下油")
+
     def test_parse_douguo_style_json_ld_and_steps(self) -> None:
         settings = Settings(
             database_url=None,

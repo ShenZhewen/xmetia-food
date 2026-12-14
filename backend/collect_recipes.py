@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 
 from config import Settings
 from postgres_store import Database
@@ -17,6 +18,7 @@ def main() -> None:
         "--sitemap",
         default="https://www.douguo.com/sitemap/pc/sitemap-book1.xml.gz",
     )
+    parser.add_argument("--urls-file")
     parser.add_argument("--limit", type=int, default=30)
     parser.add_argument("--max-attempts", type=int, default=90)
     parser.add_argument("--min-quality", type=float, default=70)
@@ -35,7 +37,14 @@ def main() -> None:
         redis_service.ping()
 
     crawler = RecipeCrawler(writer, settings, redis_service)
-    urls = crawler.sitemap_urls(args.sitemap)
+    if args.urls_file:
+        urls = [
+            line.strip()
+            for line in Path(args.urls_file).read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+    else:
+        urls = crawler.sitemap_urls(args.sitemap)
     recipe_urls = [
         url
         for url in urls

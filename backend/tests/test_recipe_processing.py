@@ -33,6 +33,7 @@ class RecipeProcessingTests(unittest.TestCase):
         self.assertEqual(parsed.unit, "克")
         self.assertEqual(split_ingredient("西红柿: 2个"), ("番茄", "2个", ""))
         self.assertEqual(split_ingredient("莴笋 1条")[0:2], ("莴笋", "1条"))
+        self.assertEqual(split_ingredient("面包 四片")[0:2], ("面包", "四片"))
 
     def test_build_recipe_classifies_main_and_seasoning(self) -> None:
         recipe, issues = build_recipe(

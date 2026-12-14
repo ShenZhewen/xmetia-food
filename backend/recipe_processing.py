@@ -218,12 +218,18 @@ def split_ingredient(value: str) -> tuple[str, str, str]:
     if len(parts) == 2:
         raw_name, amount = parts
     else:
+        spaced = re.match(
+            r"^(.+?)\s+((?:(?:\d+(?:\.\d+)?|[一二两三四五六七八九十半]+)\s*.+)|(?:适量|少许|若干|按口味))$",
+            text,
+        )
         match = re.match(
-            r"^(.*?)(\d+(?:\.\d+)?\s*(?:克|千克|毫升|升|个|只|条|根|颗|瓣|片|块|朵|把|勺|汤匙|茶匙|碗|杯|g|kg|ml|l).*)$",
+            r"^(.*?)((?:\d+(?:\.\d+)?|[一二两三四五六七八九十半]+)\s*(?:克|千克|毫升|升|个|只|条|根|颗|瓣|片|块|朵|把|勺|汤匙|茶匙|碗|杯|g|kg|ml|l).*)$",
             text,
             flags=re.IGNORECASE,
         )
-        if match:
+        if spaced:
+            raw_name, amount = spaced.group(1), spaced.group(2)
+        elif match:
             raw_name, amount = match.group(1), match.group(2)
         else:
             raw_name, amount = text, ""

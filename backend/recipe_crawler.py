@@ -191,6 +191,26 @@ class RecipeCrawler:
         return re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", result.body)
 
     @staticmethod
+    def split_instruction_text(text: str) -> list[str]:
+        value = normalize_text(text)
+        if not value:
+            return []
+        marker = re.compile(
+            r"(?:^|\s)(?:(?:\d{1,2})|[一二三四五六七八九十]+)\s*(?:[、．)）]|[.](?=\s|$))\s*"
+        )
+        matches = list(marker.finditer(value))
+        if len(matches) < 2:
+            return [value]
+        steps: list[str] = []
+        for index, match in enumerate(matches):
+            start = match.end()
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(value)
+            part = normalize_text(value[start:end]).strip("；;。 ")
+            if part:
+                steps.append(part)
+        return steps or [value]
+
+    @staticmethod
     def _walk_json(value: Any):
         if isinstance(value, dict):
             yield value
@@ -239,14 +259,14 @@ class RecipeCrawler:
             ]
             instructions = recipe_data.get("recipeInstructions") or []
             if isinstance(instructions, str):
-                raw_steps = [instructions]
+                raw_steps = self.split_instruction_text(instructions)
             elif isinstance(instructions, list):
                 for item in instructions:
                     if isinstance(item, str):
-                        raw_steps.append(item)
+                        raw_steps.extend(self.split_instruction_text(item))
                     elif isinstance(item, dict):
-                        raw_steps.append(
-                            normalize_text(
+                        raw_steps.extend(
+                            self.split_instruction_text(
                                 item.get("text")
                                 or item.get("name")
                                 or item.get("description")
