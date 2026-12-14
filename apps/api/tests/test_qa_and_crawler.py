@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from app.services.crawler_service import (
     _split_ingredient_entry,
     extract_douguo_html_recipe,
@@ -122,3 +124,21 @@ def test_extract_douguo_html_keeps_name_and_amount_separated() -> None:
         {"name": "螺蛳", "amount": "1斤"},
         {"name": "郫县豆瓣", "amount": "2调羹"},
     ]
+
+
+@pytest.mark.asyncio
+async def test_multi_domain_scheduler_skips_cooling_site_and_runs_ready_sites() -> None:
+    from app.core.redis_client import CacheAndRateLimitService
+    from app.services.scheduler_service import MultiDomainCrawlScheduler, SourceProfile
+
+    cache = CacheAndRateLimitService(None)
+    sources = (
+        SourceProfile("site_a", "a.example.cn", "https://a.example.cn/sm.xml", "/r/", delay_seconds=10),
+        SourceProfile("site_b", "b.example.cn", "https://b.example.cn/sm.xml", "/r/", delay_seconds=5),
+    )
+    scheduler = MultiDomainCrawlScheduler(None, cache, sources=sources)
+
+    # Mark site_a as cooling down -> only site_b should be ready (non-blocking)
+    await scheduler.mark_domain_cooldown(sources[0])
+    assert await scheduler.is_domain_ready(sources[0]) is False
+    assert await scheduler.is_domain_ready(sources[1]) is True

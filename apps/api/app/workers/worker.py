@@ -17,6 +17,7 @@ from app.models.ingestion import IngestionJob, RecipeReviewRun
 from app.models.recipe import Recipe
 from app.services.crawler_service import CrawlerService
 from app.services.qa_service import REVIEWER_NAME, AiQaService
+from app.services.scheduler_service import MultiDomainCrawlScheduler
 
 logger = logging.getLogger("xmetai.worker")
 
@@ -145,6 +146,16 @@ def _scan_local_archive(target_dir: str) -> dict[str, Any]:
     }
 
 
+async def multi_domain_crawl_tick(ctx: dict[str, Any]) -> dict[str, Any]:
+    """Run one non-blocking round across all ready (non-cooling) recipe sources concurrently."""
+    settings = get_settings()
+    factory = get_session_factory()
+    cache = ctx.get("cache") or init_cache_service(settings)
+    scheduler = MultiDomainCrawlScheduler(factory, cache, settings)
+    results = await scheduler.run_concurrent_round()
+    return {"dispatched": len(results), "results": results}
+
+
 def _redis_settings() -> RedisSettings:
     settings = get_settings()
     if settings.redis_url:
@@ -153,7 +164,7 @@ def _redis_settings() -> RedisSettings:
 
 
 class WorkerSettings:
-    functions = [run_ingestion_job]
+    functions = [run_ingestion_job, multi_domain_crawl_tick]
     cron_jobs = [
         cron(auto_qa_reviewed_batch, minute={0, 10, 20, 30, 40, 50}),
     ]
