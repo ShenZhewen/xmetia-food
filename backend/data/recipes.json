@@ -709,5 +709,358 @@
       "source": "公开家常菜做法整理",
       "reference_url": "https://www.xiachufang.com/search/?keyword=地三鲜"
     }
-  ]
+  ],
+  "additional_variants": [
+    {
+      "id": "tomato-eggs-sweet",
+      "name": "番茄炒蛋",
+      "aliases": ["西红柿炒鸡蛋", "番茄炒鸡蛋"],
+      "icon": "🍅",
+      "summary": "汤汁略收、甜味更突出的江南家常版，酸甜味更圆润。",
+      "cuisine": "家常菜",
+      "difficulty": "简单",
+      "time_minutes": 12,
+      "servings": 2,
+      "tags": ["快手", "下饭", "甜口"],
+      "ingredients": [
+        {"name": "番茄", "amount": "2个"},
+        {"name": "鸡蛋", "amount": "3个"},
+        {"name": "葱", "amount": "1根"}
+      ],
+      "seasonings": [
+        {"name": "食用油", "amount": "2汤匙"},
+        {"name": "白糖", "amount": "1.5汤匙"},
+        {"name": "盐", "amount": "一小撮"}
+      ],
+      "steps": [
+        "番茄去皮切小块，鸡蛋加一小撮盐充分打散，葱切成葱花。",
+        "热锅放一半食用油，倒入蛋液，刚凝固成大块就盛出。",
+        "原锅补油，下番茄中火炒软，加入白糖继续翻炒至番茄出汁、汤汁略收浓。",
+        "倒回鸡蛋轻轻推匀，让蛋块裹上甜酸汤汁，撒葱花出锅。"
+      ],
+      "tips": [
+        "甜口版本用熟透的番茄更协调，糖量可按番茄酸度增减半汤匙。",
+        "鸡蛋不要炒得太碎，回锅后口感更蓬松。"
+      ],
+      "source": "公开家常菜做法整理 · 江南甜口变体",
+      "reference_url": "https://www.xiachufang.com/search/?keyword=番茄炒蛋"
+    }
+  ],
+  "dish_metadata": {
+    "gongbao-jiding": {
+      "dish_id": "gongbao-jiding",
+      "variant_key": "classic",
+      "variant_name": "经典川味",
+      "published_rank": 1,
+      "approval_score": 94,
+      "location": {
+        "province": "四川",
+        "city": "成都",
+        "latitude": 30.5728,
+        "longitude": 104.0668,
+        "precision": "city",
+        "note": "按常见川味做法归档，不代表唯一发源地。"
+      }
+    },
+    "mapo-tofu": {
+      "dish_id": "mapo-tofu",
+      "variant_key": "classic",
+      "variant_name": "经典麻辣",
+      "published_rank": 1,
+      "approval_score": 94,
+      "location": {
+        "province": "四川",
+        "city": "成都",
+        "latitude": 30.5728,
+        "longitude": 104.0668,
+        "precision": "city",
+        "note": "按常见川味做法归档，不代表唯一发源地。"
+      }
+    },
+    "tomato-eggs": {
+      "dish_id": "tomato-eggs",
+      "variant_key": "savory",
+      "variant_name": "家常咸鲜",
+      "published_rank": 1,
+      "approval_score": 95,
+      "location": {
+        "province": "全国",
+        "city": "全国流传",
+        "latitude": 35.0,
+        "longitude": 104.0,
+        "precision": "national",
+        "note": "南北家庭都常见，不限定单一发源地。"
+      }
+    },
+    "red-braised-pork": {
+      "dish_id": "red-braised-pork",
+      "variant_key": "classic",
+      "variant_name": "江南家常红烧",
+      "published_rank": 1,
+      "approval_score": 93,
+      "location": {
+        "province": "浙江",
+        "city": "杭州",
+        "latitude": 30.2741,
+        "longitude": 120.1551,
+        "precision": "province",
+        "note": "江南家常做法常见，不将展示点视为唯一发源地。"
+      }
+    },
+    "yuxiang-pork": {
+      "dish_id": "yuxiang-pork",
+      "variant_key": "classic",
+      "variant_name": "经典鱼香",
+      "published_rank": 1,
+      "approval_score": 92,
+      "location": {
+        "province": "四川",
+        "city": "成都",
+        "latitude": 30.5728,
+        "longitude": 104.0668,
+        "precision": "city",
+        "note": "按常见川味做法归档，不代表唯一发源地。"
+      }
+    },
+    "twice-cooked-pork": {
+      "dish_id": "twice-cooked-pork",
+      "variant_key": "classic",
+      "variant_name": "经典蒜苗",
+      "published_rank": 1,
+      "approval_score": 93,
+      "location": {
+        "province": "四川",
+        "city": "成都",
+        "latitude": 30.5728,
+        "longitude": 104.0668,
+        "precision": "city",
+        "note": "按常见川味做法归档，不代表唯一发源地。"
+      }
+    },
+    "cola-chicken-wings": {
+      "dish_id": "cola-chicken-wings",
+      "variant_key": "classic",
+      "variant_name": "经典甜咸",
+      "published_rank": 1,
+      "approval_score": 91,
+      "location": {
+        "province": "全国",
+        "city": "全国流传",
+        "latitude": 35.0,
+        "longitude": 104.0,
+        "precision": "national",
+        "note": "现代家庭常见做法，不限定单一发源地。"
+      }
+    },
+    "hot-sour-potato": {
+      "dish_id": "hot-sour-potato",
+      "variant_key": "classic",
+      "variant_name": "酸辣脆爽",
+      "published_rank": 1,
+      "approval_score": 91,
+      "location": {
+        "province": "全国",
+        "city": "全国流传",
+        "latitude": 35.0,
+        "longitude": 104.0,
+        "precision": "national",
+        "note": "各地家庭常做，不限定单一发源地。"
+      }
+    },
+    "pepper-pork": {
+      "dish_id": "pepper-pork",
+      "variant_key": "classic",
+      "variant_name": "经典家常",
+      "published_rank": 1,
+      "approval_score": 90,
+      "location": {
+        "province": "全国",
+        "city": "全国流传",
+        "latitude": 35.0,
+        "longitude": 104.0,
+        "precision": "national",
+        "note": "各地家庭常做，不限定单一发源地。"
+      }
+    },
+    "garlic-broccoli": {
+      "dish_id": "garlic-broccoli",
+      "variant_key": "classic",
+      "variant_name": "清炒蒜香",
+      "published_rank": 1,
+      "approval_score": 91,
+      "location": {
+        "province": "全国",
+        "city": "全国流传",
+        "latitude": 35.0,
+        "longitude": 104.0,
+        "precision": "national",
+        "note": "现代家庭常见做法，不限定单一发源地。"
+      }
+    },
+    "steamed-sea-bass": {
+      "dish_id": "steamed-sea-bass",
+      "variant_key": "classic",
+      "variant_name": "广式清蒸",
+      "published_rank": 1,
+      "approval_score": 94,
+      "location": {
+        "province": "广东",
+        "city": "广州",
+        "latitude": 23.1291,
+        "longitude": 113.2644,
+        "precision": "province",
+        "note": "按岭南粤式清蒸做法归档，不代表唯一发源地。"
+      }
+    },
+    "tomato-beef-brisket": {
+      "dish_id": "tomato-beef-brisket",
+      "variant_key": "classic",
+      "variant_name": "经典茄汁",
+      "published_rank": 1,
+      "approval_score": 92,
+      "location": {
+        "province": "全国",
+        "city": "全国流传",
+        "latitude": 35.0,
+        "longitude": 104.0,
+        "precision": "national",
+        "note": "各地家庭常做，不限定单一发源地。"
+      }
+    },
+    "shrimp-scrambled-eggs": {
+      "dish_id": "shrimp-scrambled-eggs",
+      "variant_key": "classic",
+      "variant_name": "粤式滑炒",
+      "published_rank": 1,
+      "approval_score": 92,
+      "location": {
+        "province": "广东",
+        "city": "广州",
+        "latitude": 23.1291,
+        "longitude": 113.2644,
+        "precision": "province",
+        "note": "按岭南粤式家常做法归档，不代表唯一发源地。"
+      }
+    },
+    "braised-eggplant": {
+      "dish_id": "braised-eggplant",
+      "variant_key": "classic",
+      "variant_name": "家常酱烧",
+      "published_rank": 1,
+      "approval_score": 90,
+      "location": {
+        "province": "全国",
+        "city": "全国流传",
+        "latitude": 35.0,
+        "longitude": 104.0,
+        "precision": "national",
+        "note": "各地家庭常做，不限定单一发源地。"
+      }
+    },
+    "scallion-oil-noodles": {
+      "dish_id": "scallion-oil-noodles",
+      "variant_key": "classic",
+      "variant_name": "本帮葱油",
+      "published_rank": 1,
+      "approval_score": 93,
+      "location": {
+        "province": "上海",
+        "city": "上海",
+        "latitude": 31.2304,
+        "longitude": 121.4737,
+        "precision": "city",
+        "note": "按上海本帮葱油拌面做法归档，不代表唯一发源地。"
+      }
+    },
+    "yangzhou-fried-rice": {
+      "dish_id": "yangzhou-fried-rice",
+      "variant_key": "classic",
+      "variant_name": "经典什锦",
+      "published_rank": 1,
+      "approval_score": 91,
+      "location": {
+        "province": "江苏",
+        "city": "扬州",
+        "latitude": 32.3942,
+        "longitude": 119.4129,
+        "precision": "city",
+        "note": "按扬州什锦炒饭做法归档，不代表唯一发源地。"
+      }
+    },
+    "mushroom-greens": {
+      "dish_id": "mushroom-greens",
+      "variant_key": "classic",
+      "variant_name": "家常清炒",
+      "published_rank": 1,
+      "approval_score": 91,
+      "location": {
+        "province": "全国",
+        "city": "全国流传",
+        "latitude": 35.0,
+        "longitude": 104.0,
+        "precision": "national",
+        "note": "各地家庭常做，不限定单一发源地。"
+      }
+    },
+    "winter-melon-rib-soup": {
+      "dish_id": "winter-melon-rib-soup",
+      "variant_key": "classic",
+      "variant_name": "清炖",
+      "published_rank": 1,
+      "approval_score": 90,
+      "location": {
+        "province": "全国",
+        "city": "全国流传",
+        "latitude": 35.0,
+        "longitude": 104.0,
+        "precision": "national",
+        "note": "各地家庭常做，不限定单一发源地。"
+      }
+    },
+    "smashed-cucumber": {
+      "dish_id": "smashed-cucumber",
+      "variant_key": "classic",
+      "variant_name": "清爽凉拌",
+      "published_rank": 1,
+      "approval_score": 92,
+      "location": {
+        "province": "全国",
+        "city": "全国流传",
+        "latitude": 35.0,
+        "longitude": 104.0,
+        "precision": "national",
+        "note": "各地家庭常做，不限定单一发源地。"
+      }
+    },
+    "di-san-xian": {
+      "dish_id": "di-san-xian",
+      "variant_key": "classic",
+      "variant_name": "东北酱烧",
+      "published_rank": 1,
+      "approval_score": 90,
+      "location": {
+        "province": "辽宁",
+        "city": "沈阳",
+        "latitude": 41.8057,
+        "longitude": 123.4315,
+        "precision": "province",
+        "note": "按东北家常做法归档，不代表唯一发源地。"
+      }
+    },
+    "tomato-eggs-sweet": {
+      "dish_id": "tomato-eggs",
+      "variant_key": "sweet",
+      "variant_name": "江南甜口",
+      "published_rank": 2,
+      "approval_score": 90,
+      "location": {
+        "province": "全国",
+        "city": "全国流传",
+        "latitude": 35.0,
+        "longitude": 104.0,
+        "precision": "national",
+        "note": "南北家庭都常见，不限定单一发源地。"
+      }
+    }
+  }
 }

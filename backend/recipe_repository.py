@@ -1,10 +1,99 @@
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any
 
 from postgres_store import Database
 from recipe_processing import content_fingerprint, parse_amount
+
+
+def recipe_fingerprint(recipe: dict[str, Any]) -> str:
+    base = content_fingerprint(recipe["name"], recipe["ingredients"])
+    variant_key = str(
+        recipe.get("variant_key") or f"candidate-{base[:10]}"
+    ).strip()
+    if variant_key == "classic":
+        return base
+    return hashlib.sha256(f"{base}::{variant_key}".encode("utf-8")).hexdigest()
+
+
+def normalized_dish_location(
+    recipe: dict[str, Any],
+    *,
+    required: bool = False,
+) -> dict[str, Any]:
+    raw = recipe.get("location") or {}
+    precision = str(raw.get("precision") or "pending").strip()
+    province = str(raw.get("province") or "").strip()
+    city = str(raw.get("city") or "").strip()
+    note = str(raw.get("note") or raw.get("geo_note") or "").strip()
+    try:
+        latitude = float(raw.get("latitude"))
+        longitude = float(raw.get("longitude"))
+    except (TypeError, ValueError):
+        latitude = None
+        longitude = None
+
+    complete = (
+        precision in {"city", "province", "national"}
+        and province
+        and city
+        and latitude is not None
+        and longitude is not None
+        and -90 <= latitude <= 90
+        and -180 <= longitude <= 180
+    )
+    if not complete:
+        if required:
+            raise ValueError("已发布菜品必须包含完整的地域、精度和经纬度信息")
+        return {
+            "province": "",
+            "city": "",
+            "latitude": None,
+            "longitude": None,
+            "precision": "pending",
+            "note": note or "待补充并审核地域归属",
+        }
+    return {
+        "province": province,
+        "city": city,
+        "latitude": latitude,
+        "longitude": longitude,
+        "precision": precision,
+        "note": note,
+    }
+
+
+def catalog_variant_fields(
+    recipe: dict[str, Any],
+    *,
+    status: str,
+) -> dict[str, Any]:
+    dish_id = str(recipe.get("dish_id") or recipe["id"]).strip()
+    variant_key = str(recipe.get("variant_key") or "classic").strip()
+    variant_name = str(recipe.get("variant_name") or "经典").strip()
+    published_rank = None
+    if status == "published":
+        try:
+            published_rank = int(recipe.get("published_rank"))
+        except (TypeError, ValueError):
+            published_rank = None
+        if published_rank is None or not 1 <= published_rank <= 4:
+            raise ValueError("已发布做法的 published_rank 必须在 1 到 4 之间")
+    try:
+        review_score = float(recipe.get("approval_score") or 0)
+    except (TypeError, ValueError) as error:
+        raise ValueError("审核分数必须是数字") from error
+    if not 0 <= review_score <= 100:
+        raise ValueError("审核分数必须在 0 到 100 之间")
+    return {
+        "dish_id": dish_id,
+        "variant_key": variant_key,
+        "variant_name": variant_name,
+        "published_rank": published_rank,
+        "review_score": review_score,
+    }
 
 
 class PostgresRecipeWriter:
@@ -132,7 +221,7 @@ class PostgresRecipeWriter:
                 return int(row["id"]) if row else None
 
     def find_duplicate(self, recipe: dict[str, Any]) -> str | None:
-        fingerprint = content_fingerprint(recipe["name"], recipe["ingredients"])
+        fingerprint = recipe_fingerprint(recipe)
         with self.database.connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -140,10 +229,10 @@ class PostgresRecipeWriter:
                     SELECT id
                     FROM recipes
                     WHERE content_fingerprint = %s
-                       OR LOWER(name) = LOWER(%s)
+                       OR id = %s
                     LIMIT 1
                     """,
-                    (fingerprint, recipe["name"]),
+                    (fingerprint, recipe["id"]),
                 )
                 row = cursor.fetchone()
                 return row["id"] if row else None
@@ -160,6 +249,139 @@ class PostgresRecipeWriter:
         )
         return int(cursor.fetchone()["id"])
 
+    def _ensure_dish(
+        self,
+        cursor,
+        recipe: dict[str, Any],
+        *,
+        published: bool,
+    ) -> str:
+        desired_id = str(recipe.get("dish_id") or recipe["id"]).strip()
+        location = normalized_dish_location(recipe, required=published)
+        cursor.execute(
+            """
+            SELECT id
+            FROM dishes
+            WHERE id = %s OR LOWER(canonical_name) = LOWER(%s)
+            ORDER BY (id = %s) DESC
+            LIMIT 1
+            """,
+            (desired_id, recipe["name"].strip(), desired_id),
+        )
+        existing = cursor.fetchone()
+        if existing:
+            actual_id = str(existing["id"])
+            if published:
+                cursor.execute(
+                    """
+                    UPDATE dishes
+                    SET canonical_name = %s,
+                        summary = %s,
+                        cuisine = %s,
+                        province = %s,
+                        city = %s,
+                        latitude = %s,
+                        longitude = %s,
+                        geo_precision = %s,
+                        geo_note = %s,
+                        aliases = %s,
+                        status = 'published',
+                        updated_at = NOW()
+                    WHERE id = %s
+                    """,
+                    (
+                        recipe["name"].strip(),
+                        recipe.get("summary", ""),
+                        recipe.get("cuisine", "家常菜"),
+                        location["province"],
+                        location["city"],
+                        location["latitude"],
+                        location["longitude"],
+                        location["precision"],
+                        location["note"],
+                        recipe.get("aliases", []),
+                        actual_id,
+                    ),
+                )
+            return actual_id
+
+        cursor.execute(
+            """
+            INSERT INTO dishes (
+                id, slug, canonical_name, summary, cuisine,
+                province, city, latitude, longitude,
+                geo_precision, geo_note, aliases, status
+            )
+            VALUES (
+                %s, %s, %s, %s, %s,
+                %s, %s, %s, %s,
+                %s, %s, %s, %s
+            )
+            """,
+            (
+                desired_id,
+                desired_id,
+                recipe["name"].strip(),
+                recipe.get("summary", ""),
+                recipe.get("cuisine", "家常菜"),
+                location["province"],
+                location["city"],
+                location["latitude"],
+                location["longitude"],
+                location["precision"],
+                location["note"],
+                recipe.get("aliases", []),
+                "published" if published else "draft",
+            ),
+        )
+        return desired_id
+
+    def record_review_run(
+        self,
+        *,
+        recipe_id: str,
+        dish_id: str,
+        reviewer_type: str,
+        reviewer_name: str,
+        verdict: str,
+        scores: dict[str, Any] | None = None,
+        rationale: str = "",
+        reviewer_model: str | None = None,
+    ) -> None:
+        with self.database.connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO recipe_review_runs (
+                        recipe_id, dish_id, reviewer_type, reviewer_name,
+                        reviewer_model, verdict, scores, rationale
+                    )
+                    SELECT %s, %s, %s, %s, %s, %s, %s, %s
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM recipe_review_runs
+                        WHERE recipe_id = %s
+                          AND reviewer_type = %s
+                          AND reviewer_name = %s
+                          AND verdict = %s
+                    )
+                    """,
+                    (
+                        recipe_id,
+                        dish_id,
+                        reviewer_type,
+                        reviewer_name,
+                        reviewer_model,
+                        verdict,
+                        self.Json(scores or {}),
+                        rationale,
+                        recipe_id,
+                        reviewer_type,
+                        reviewer_name,
+                        verdict,
+                    ),
+                )
+
     def upsert_recipe(
         self,
         recipe: dict[str, Any],
@@ -171,24 +393,58 @@ class PostgresRecipeWriter:
         attribution: str,
         license_policy: str,
         status: str = "reviewed",
-    ) -> None:
-        fingerprint = content_fingerprint(recipe["name"], recipe["ingredients"])
+    ) -> str:
+        base_fingerprint = content_fingerprint(
+            recipe["name"], recipe["ingredients"]
+        )
+        normalized_recipe = dict(recipe)
+        if status != "published" and not normalized_recipe.get("variant_key"):
+            normalized_recipe["variant_key"] = (
+                f"candidate-{base_fingerprint[:10]}"
+            )
+            normalized_recipe["variant_name"] = "采集候选"
+        fingerprint = recipe_fingerprint(normalized_recipe)
+        variant_fields = catalog_variant_fields(normalized_recipe, status=status)
+        location = normalized_dish_location(
+            normalized_recipe,
+            required=status == "published",
+        )
         with self.database.connect() as connection:
             with connection.cursor() as cursor:
+                dish_id = self._ensure_dish(
+                    cursor,
+                    normalized_recipe,
+                    published=status == "published",
+                )
+                stored_recipe = dict(normalized_recipe)
+                stored_recipe.update(variant_fields)
+                stored_recipe["dish_id"] = dish_id
+                stored_recipe["dish_name"] = normalized_recipe["name"]
+                stored_recipe["location"] = location
                 cursor.execute(
                     """
                     INSERT INTO recipes (
-                        id, name, summary, cuisine, difficulty, time_minutes,
+                        id, dish_id, variant_key, variant_name,
+                        published_rank, review_score,
+                        name, summary, cuisine, difficulty, time_minutes,
                         servings, icon, tags, aliases, tips, canonical,
                         content_fingerprint, quality_score, status,
                         source_code, reference_url
                     )
                     VALUES (
+                        %s, %s, %s, %s,
+                        %s, %s,
                         %s, %s, %s, %s, %s, %s,
-                        %s, %s, %s, %s, %s, %s,
-                        %s, %s, %s, %s, %s
+                        %s, %s, %s, %s, %s,
+                        %s, %s, %s,
+                        %s, %s
                     )
                     ON CONFLICT (id) DO UPDATE SET
+                        dish_id = EXCLUDED.dish_id,
+                        variant_key = EXCLUDED.variant_key,
+                        variant_name = EXCLUDED.variant_name,
+                        published_rank = EXCLUDED.published_rank,
+                        review_score = EXCLUDED.review_score,
                         name = EXCLUDED.name,
                         summary = EXCLUDED.summary,
                         cuisine = EXCLUDED.cuisine,
@@ -209,6 +465,11 @@ class PostgresRecipeWriter:
                     """,
                     (
                         recipe["id"],
+                        dish_id,
+                        variant_fields["variant_key"],
+                        variant_fields["variant_name"],
+                        variant_fields["published_rank"],
+                        variant_fields["review_score"],
                         recipe["name"],
                         recipe.get("summary", ""),
                         recipe.get("cuisine", "家常菜"),
@@ -219,7 +480,7 @@ class PostgresRecipeWriter:
                         recipe.get("tags", []),
                         recipe.get("aliases", []),
                         self.Json(recipe.get("tips", [])),
-                        self.Json(recipe),
+                        self.Json(stored_recipe),
                         fingerprint,
                         recipe.get("quality_score", 0),
                         status,
@@ -347,6 +608,7 @@ class PostgresRecipeWriter:
                         recipe["id"],
                         revision_no,
                         status,
-                        self.Json(recipe),
+                        self.Json(stored_recipe),
                     ),
                 )
+                return dish_id

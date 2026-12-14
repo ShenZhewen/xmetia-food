@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
 from config import Settings
 from postgres_store import Database
 from recipe_repository import PostgresRecipeWriter
+from recipe_store import RecipeStore
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -14,15 +14,12 @@ SCHEMA_PATH = BASE_DIR.parent / "db" / "schema.sql"
 
 
 def seed_curated(writer: PostgresRecipeWriter) -> int:
-    payload = json.loads(
-        (BASE_DIR / "data" / "recipes.json").read_text(encoding="utf-8")
-    )
+    catalog = RecipeStore(BASE_DIR / "data" / "recipes.json")
     source_id = int(writer.source("curated")["id"])
-    count = 0
-    for recipe in payload["recipes"]:
-        if writer.find_duplicate(recipe):
-            continue
-        writer.upsert_recipe(
+    inserted = 0
+    for recipe in catalog.all_variants():
+        existed = writer.find_duplicate(recipe) is not None
+        dish_id = writer.upsert_recipe(
             recipe,
             source_id=source_id,
             source_code="curated",
@@ -32,8 +29,24 @@ def seed_curated(writer: PostgresRecipeWriter) -> int:
             license_policy="curated",
             status="published",
         )
-        count += 1
-    return count
+        writer.record_review_run(
+            recipe_id=recipe["id"],
+            dish_id=dish_id,
+            reviewer_type="editorial",
+            reviewer_name="灶见编辑规范 v1",
+            verdict="approve",
+            scores={
+                "editorial_baseline": recipe.get("approval_score", 0),
+                "regional_provenance": "reviewed",
+            },
+            rationale=(
+                "初始人工精选，已核对食材、步骤与地域展示口径；"
+                "后续由 AI 审核补充共识度、完整性与安全性评分。"
+            ),
+        )
+        if not existed:
+            inserted += 1
+    return inserted
 
 
 def main() -> None:

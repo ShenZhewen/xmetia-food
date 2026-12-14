@@ -10,6 +10,7 @@ const API_BASE =
   (isLocalPreview && window.location.port
     ? `${window.location.protocol}//${window.location.hostname}:8000`
     : "");
+const { groupRecipesForMap, precisionLabel } = window.XmetaiMapModel || {};
 
 const SESSION_ID = (() => {
   const key = "xmetai-food-session";
@@ -41,11 +42,13 @@ const CARD_COLORS = [
   "#f0e4cc",
 ];
 
-const VALID_VIEWS = new Set(["home", "recipes", "assistant"]);
+const VALID_VIEWS = new Set(["home", "recipes", "map", "assistant", "game"]);
 const VIEW_TITLES = {
   home: "灶见 · AI 菜谱工作台",
   recipes: "全部菜谱 · 灶见",
+  map: "风味地图 · 灶见",
   assistant: "AI 助手 · 灶见",
+  game: "做菜小游戏 · 灶见",
 };
 
 const state = {
@@ -60,6 +63,8 @@ const state = {
   hasBootstrapped: false,
   historyLoaded: false,
   runtimeRecipes: new Map(),
+  mapMarkers: [],
+  selectedMarkerId: "",
 };
 
 const elements = {
@@ -85,6 +90,12 @@ const elements = {
   recipeDialog: document.querySelector("#recipeDialog"),
   recipeDetail: document.querySelector("#recipeDetail"),
   dialogClose: document.querySelector("#dialogClose"),
+  mapMarkers: document.querySelector("#mapMarkers"),
+  mapDishList: document.querySelector("#mapDishList"),
+  mapSummary: document.querySelector("#mapSummary"),
+  mapRegionKicker: document.querySelector("#mapRegionKicker"),
+  mapRegionTitle: document.querySelector("#mapRegionTitle"),
+  mapRegionNote: document.querySelector("#mapRegionNote"),
   toast: document.querySelector("#toast"),
 };
 
@@ -187,6 +198,9 @@ function applyView({ scroll = true } = {}) {
   if (view === "assistant") {
     loadChatHistory();
   }
+  if (view === "map") {
+    renderMap();
+  }
 }
 
 function renderStats() {
@@ -235,6 +249,9 @@ function matchesSearch(recipe, query) {
     ...(recipe.aliases || []),
     ...(recipe.ingredients || []).map((item) => item.name),
     ...(recipe.tags || []),
+    ...(recipe.variants || []).map((variant) => variant.variant_name),
+    recipe.location?.province,
+    recipe.location?.city,
     recipe.cuisine,
   ]
     .join(" ")
@@ -262,6 +279,13 @@ function recipeCard(recipe, index) {
     .slice(0, 2)
     .map((tag) => `<span>${escapeHtml(tag)}</span>`)
     .join("");
+  const locationLabel = recipe.location?.city
+    ? `<span>${escapeHtml(recipe.location.city)}</span>`
+    : "";
+  const variantLabel =
+    (recipe.variants?.length || 1) > 1
+      ? `<span>${recipe.variants.length} 种做法</span>`
+      : "";
 
   return `
     <button
@@ -278,6 +302,8 @@ function recipeCard(recipe, index) {
         <span class="recipe-card__meta">
           <span>${escapeHtml(recipe.cuisine)}</span>
           <span>${escapeHtml(formatDifficulty(recipe.difficulty))}</span>
+          ${locationLabel}
+          ${variantLabel}
         </span>
         <h3>${escapeHtml(recipe.name)}</h3>
         <p>${escapeHtml(recipe.summary || "一份可以照着做的家常菜谱。")}</p>
@@ -295,8 +321,112 @@ function renderRecipeGrid() {
     .join("");
   elements.recipeGrid.hidden = state.filteredRecipes.length === 0;
   elements.recipeEmpty.hidden = state.filteredRecipes.length !== 0;
-  elements.recipeCountLabel.textContent = `共 ${state.filteredRecipes.length} 道菜谱`;
+  const variantCount = state.filteredRecipes.reduce(
+    (total, recipe) => total + (recipe.variants?.length || 1),
+    0,
+  );
+  elements.recipeCountLabel.textContent = `共 ${state.filteredRecipes.length} 道菜品 · ${variantCount} 种做法`;
   elements.clearSearch.hidden = !state.query;
+}
+
+function mapMarkerMarkup(marker) {
+  const isSelected = marker.id === state.selectedMarkerId;
+  const radius = Math.min(19, Math.max(12, 9 + marker.recipes.length * 0.65));
+  const labelWidth = Math.max(58, 26 + marker.label.length * 15);
+  return `
+    <g
+      class="map-marker is-${escapeHtml(marker.precision)}${isSelected ? " is-selected" : ""}"
+      data-marker-id="${escapeHtml(marker.id)}"
+      role="button"
+      tabindex="0"
+      aria-label="${escapeHtml(`${marker.label}，${marker.recipes.length} 道菜`)}"
+      aria-pressed="${isSelected ? "true" : "false"}"
+      transform="translate(${marker.x.toFixed(2)} ${marker.y.toFixed(2)})"
+    >
+      <title>${escapeHtml(`${marker.label} · ${marker.recipes.length} 道菜`)}</title>
+      <circle class="map-marker__pulse" r="${(radius + 7).toFixed(1)}"></circle>
+      <circle class="map-marker__dot" r="${radius.toFixed(1)}"></circle>
+      <text class="map-marker__count" text-anchor="middle" dy="3.5">${marker.recipes.length}</text>
+      <g class="map-marker__label" transform="translate(0 ${(-radius - 21).toFixed(1)})">
+        <rect x="${(-labelWidth / 2).toFixed(1)}" y="-12" width="${labelWidth}" height="24" rx="8"></rect>
+        <text text-anchor="middle" dy="4">${escapeHtml(marker.label)}</text>
+      </g>
+    </g>
+  `;
+}
+
+function mapDishCard(recipe) {
+  const variantCount = recipe.variants?.length || 1;
+  const location = recipe.location || {};
+  return `
+    <button class="map-dish-card" type="button" data-recipe-id="${escapeHtml(recipe.id)}">
+      <span class="map-dish-card__icon" aria-hidden="true">${escapeHtml(recipe.icon || "🍲")}</span>
+      <span class="map-dish-card__copy">
+        <small>${escapeHtml(recipe.cuisine || "家常菜")} · ${escapeHtml(location.city || "风味归档")}</small>
+        <strong>${escapeHtml(recipe.name)}</strong>
+        <span>${escapeHtml(variantCount > 1 ? `${variantCount} 种认可做法` : recipe.variant_name || "经典做法")} · ${escapeHtml(recipe.time_minutes)} 分钟</span>
+      </span>
+      <span class="map-dish-card__arrow" aria-hidden="true">↗</span>
+    </button>
+  `;
+}
+
+function renderMapSelection() {
+  const marker = state.mapMarkers.find(
+    (item) => item.id === state.selectedMarkerId,
+  );
+  if (!marker) {
+    elements.mapRegionKicker.textContent = "暂无地域数据";
+    elements.mapRegionTitle.textContent = "还没有可展示的菜品";
+    elements.mapRegionNote.textContent = "菜谱补充地域信息后，会自动出现在这里。";
+    elements.mapDishList.innerHTML =
+      '<div class="map-empty">菜谱库暂时没有已审核的地域坐标。</div>';
+    return;
+  }
+
+  const regionText =
+    marker.precision === "national"
+      ? marker.province
+      : [marker.province, marker.city]
+          .filter((value, index, array) => value && array.indexOf(value) === index)
+          .join(" · ");
+  elements.mapRegionKicker.textContent = `${precisionLabel(marker.precision)} · ${marker.recipes.length} 道菜`;
+  elements.mapRegionTitle.textContent = marker.label;
+  elements.mapRegionNote.textContent =
+    marker.note ||
+    `${regionText}是这道风味在菜谱库中的展示地域，具体做法会继续由 AI 与人工共同复核。`;
+  elements.mapDishList.innerHTML = marker.recipes
+    .map(mapDishCard)
+    .join("");
+  elements.mapMarkers.innerHTML = state.mapMarkers
+    .map(mapMarkerMarkup)
+    .join("");
+}
+
+function renderMap() {
+  if (!state.recipes.length || typeof groupRecipesForMap !== "function") return;
+  const markers = groupRecipesForMap(state.recipes);
+  state.mapMarkers = markers;
+  if (
+    !markers.length ||
+    !markers.some((marker) => marker.id === state.selectedMarkerId)
+  ) {
+    const preferred = [...markers].sort(
+      (left, right) => right.recipes.length - left.recipes.length,
+    )[0];
+    state.selectedMarkerId = preferred?.id || "";
+  }
+  elements.mapSummary.textContent = markers.length
+    ? `${markers.length} 个风味坐标 · ${state.recipes.length} 道菜品`
+    : "等待地域数据";
+  elements.mapMarkers.innerHTML = markers.map(mapMarkerMarkup).join("");
+  renderMapSelection();
+}
+
+function selectMapMarker(markerId) {
+  if (!state.mapMarkers.some((marker) => marker.id === markerId)) return;
+  state.selectedMarkerId = markerId;
+  renderMapSelection();
 }
 
 function createMessageRecipeLink(recipe) {
@@ -467,7 +597,7 @@ async function submitChat(rawMessage) {
     removeTypingIndicator();
     addMessage(
       "assistant",
-      `刚才没有连上菜谱服务：${error.message}。请确认后端已在 8000 端口启动。`,
+      `刚才没有连上菜谱服务：${error.message}。请稍后重试。`,
     );
     setApiStatus("offline", "服务未连接");
   } finally {
@@ -503,11 +633,42 @@ function openRecipe(recipe) {
     return;
   }
 
+  const wasOpen = elements.recipeDialog.open;
+  const previousScrollTop = wasOpen ? elements.recipeDetail.scrollTop : 0;
   const recipeIndex = Math.max(
     0,
     state.recipes.findIndex((item) => item.id === recipe.id),
   );
   const accent = CARD_COLORS[recipeIndex % CARD_COLORS.length];
+  const variants = recipe.variants || [];
+  const location = recipe.location || {};
+  const locationLabel =
+    location.province && location.city && location.province !== location.city
+      ? `${location.province} · ${location.city}`
+      : location.city || location.province;
+  const variantSwitcher =
+    variants.length > 1
+      ? `
+        <div class="variant-switcher" aria-label="选择这道菜的做法">
+          <span class="variant-switcher__label">认可做法</span>
+          ${variants
+            .map(
+              (variant, index) => `
+                <button
+                  class="variant-tab${variant.id === recipe.id ? " is-active" : ""}"
+                  type="button"
+                  data-variant-id="${escapeHtml(variant.id)}"
+                  aria-pressed="${variant.id === recipe.id ? "true" : "false"}"
+                >
+                  ${escapeHtml(variant.variant_name)}
+                  <small>做法 ${index + 1}</small>
+                </button>
+              `,
+            )
+            .join("")}
+        </div>
+      `
+      : "";
   const tips = (recipe.tips || [])
     .map((tip) => `<p>${escapeHtml(tip)}</p>`)
     .join("");
@@ -525,18 +686,20 @@ function openRecipe(recipe) {
       <div class="detail-hero__copy">
         <p class="detail-kicker">${escapeHtml(recipe.cuisine || "家常菜谱")} · ${escapeHtml(
           recipe.source || "灶见精选",
-        )}</p>
+        )}${recipe.variant_name ? ` · ${escapeHtml(recipe.variant_name)}` : ""}</p>
         <h2 id="dialogTitle">${escapeHtml(recipe.name)}</h2>
         <p>${escapeHtml(recipe.summary || "一份结构清楚、可以直接下厨的教程。")}</p>
         <div class="detail-facts">
           <span>⏱ ${escapeHtml(recipe.time_minutes)} 分钟</span>
           <span>♨ ${escapeHtml(recipe.difficulty || "简单")}</span>
           <span>◉ ${escapeHtml(recipe.servings)} 人份</span>
+          ${locationLabel ? `<span>◎ ${escapeHtml(locationLabel)}</span>` : ""}
           ${(recipe.tags || [])
             .slice(0, 3)
             .map((tag) => `<span>${escapeHtml(tag)}</span>`)
             .join("")}
         </div>
+        ${variantSwitcher}
       </div>
     </div>
     <div class="detail-body">
@@ -576,13 +739,18 @@ function openRecipe(recipe) {
     </div>
   `;
 
-  elements.recipeDialog.showModal();
-  document.body.classList.add("is-dialog-open");
-  elements.dialogClose.focus();
+  if (!wasOpen) {
+    elements.recipeDialog.showModal();
+    document.body.classList.add("is-dialog-open");
+    elements.dialogClose.focus();
+  } else {
+    elements.recipeDetail.scrollTop = previousScrollTop;
+    elements.recipeDetail.querySelector(".variant-tab.is-active")?.focus();
+  }
 }
 
 function closeRecipe() {
-  elements.recipeDialog.close();
+  if (elements.recipeDialog.open) elements.recipeDialog.close();
   document.body.classList.remove("is-dialog-open");
 }
 
@@ -647,6 +815,45 @@ function bindEvents() {
     openRecipe(getRecipeById(link.dataset.recipeId));
   });
 
+  elements.mapMarkers.addEventListener("click", (event) => {
+    const marker = event.target.closest("[data-marker-id]");
+    if (!marker) return;
+    selectMapMarker(marker.dataset.markerId);
+  });
+
+  elements.mapMarkers.addEventListener("keydown", (event) => {
+    if (!["Enter", " "].includes(event.key)) return;
+    const marker = event.target.closest("[data-marker-id]");
+    if (!marker) return;
+    event.preventDefault();
+    selectMapMarker(marker.dataset.markerId);
+    elements.mapMarkers
+      .querySelector(`[data-marker-id="${marker.dataset.markerId}"]`)
+      ?.focus();
+  });
+
+  elements.mapDishList.addEventListener("click", (event) => {
+    const card = event.target.closest("[data-recipe-id]");
+    if (!card) return;
+    openRecipe(getRecipeById(card.dataset.recipeId));
+  });
+
+  elements.recipeDetail.addEventListener("click", async (event) => {
+    const variant = event.target.closest("[data-variant-id]");
+    if (!variant || variant.dataset.loading === "true") return;
+    variant.dataset.loading = "true";
+    try {
+      const recipe = await api(
+        `/api/recipes/${encodeURIComponent(variant.dataset.variantId)}`,
+      );
+      state.runtimeRecipes.set(recipe.id, recipe);
+      openRecipe(recipe);
+    } catch (error) {
+      variant.dataset.loading = "false";
+      showToast(`做法加载失败：${error.message}`);
+    }
+  });
+
   elements.dialogClose.addEventListener("click", closeRecipe);
   elements.recipeDialog.addEventListener("click", (event) => {
     if (event.target === elements.recipeDialog) closeRecipe();
@@ -682,6 +889,7 @@ async function bootstrap() {
     renderStats();
     renderTagFilters();
     renderRecipeGrid();
+    renderMap();
   } catch (error) {
     elements.recipeGrid.setAttribute("aria-busy", "false");
     elements.recipeGrid.innerHTML = "";

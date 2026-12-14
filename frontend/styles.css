@@ -124,7 +124,7 @@ a {
 
 .site-nav {
   display: flex;
-  gap: 34px;
+  gap: clamp(16px, 2.2vw, 32px);
   align-items: center;
 }
 
@@ -550,6 +550,18 @@ a {
   box-shadow: 0 28px 65px rgba(24, 63, 50, 0.22);
 }
 
+.entry-card--map {
+  background:
+    radial-gradient(circle at 80% 10%, rgba(191, 75, 52, 0.08), transparent 15rem),
+    linear-gradient(145deg, rgba(255, 253, 248, 0.94), rgba(232, 239, 229, 0.82));
+}
+
+.entry-card--game {
+  background:
+    radial-gradient(circle at 5% 92%, rgba(191, 75, 52, 0.15), transparent 17rem),
+    linear-gradient(145deg, #fbf1df, #f1e5d1);
+}
+
 .entry-card__number {
   position: absolute;
   top: 21px;
@@ -632,6 +644,147 @@ a {
   font-size: 43px;
   font-family: var(--serif);
   transform: rotate(8deg);
+}
+
+.entry-card__art--map {
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 72% 27%, rgba(255, 255, 255, 0.84), transparent 28%),
+    #dce7da;
+}
+
+.entry-card__art--map::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.42;
+  background-image:
+    linear-gradient(rgba(24, 63, 50, 0.11) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(24, 63, 50, 0.11) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.map-art__land {
+  position: absolute;
+  width: 62%;
+  height: 68%;
+  left: 18%;
+  top: 14%;
+  background: linear-gradient(145deg, #6e9b80, #315f4c);
+  clip-path: polygon(
+    4% 30%,
+    22% 9%,
+    48% 19%,
+    76% 5%,
+    98% 20%,
+    87% 44%,
+    93% 61%,
+    71% 76%,
+    54% 98%,
+    39% 77%,
+    18% 83%,
+    7% 62%,
+    12% 48%
+  );
+  filter: drop-shadow(0 16px 18px rgba(24, 63, 50, 0.2));
+  transform: rotate(-4deg);
+}
+
+.map-art__route {
+  position: absolute;
+  width: 47%;
+  height: 36%;
+  right: 10%;
+  bottom: 18%;
+  border: 1.5px dashed rgba(191, 75, 52, 0.72);
+  border-left-color: transparent;
+  border-radius: 50%;
+  transform: rotate(-22deg);
+}
+
+.entry-card__art--map b {
+  position: absolute;
+  z-index: 2;
+  right: 20%;
+  top: 38%;
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  color: #fffaf1;
+  background: var(--red);
+  border: 5px solid rgba(255, 253, 248, 0.85);
+  border-radius: 50% 50% 50% 9px;
+  box-shadow: 0 10px 22px rgba(113, 39, 25, 0.27);
+  font-size: 24px;
+  transform: rotate(-45deg);
+}
+
+.entry-card__art--game {
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 46%, rgba(255, 255, 255, 0.82), transparent 42%),
+    #ecd9bb;
+}
+
+.entry-card__art--game::before {
+  content: "";
+  position: absolute;
+  width: 146px;
+  height: 146px;
+  border: 1px dashed rgba(125, 72, 42, 0.22);
+  border-radius: 50%;
+}
+
+.entry-card__art--game b {
+  position: relative;
+  z-index: 1;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #f6c477, #df8752);
+  border: 7px solid #fff5e4;
+  border-radius: 50%;
+  box-shadow: 0 18px 34px rgba(123, 73, 40, 0.22);
+  font-size: 44px;
+  transform: rotate(-7deg);
+}
+
+.entry-card__art--game > span {
+  position: absolute;
+  right: 10px;
+  bottom: 13px;
+  z-index: 2;
+  padding: 5px 8px;
+  color: #fffaf1;
+  background: var(--green);
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.game-art__steam {
+  position: absolute;
+  top: 12%;
+  width: 2px;
+  height: 44px;
+  background: linear-gradient(transparent, rgba(125, 72, 42, 0.35));
+  border-radius: 999px;
+}
+
+.game-art__steam--one {
+  left: 41%;
+  transform: rotate(-9deg);
+}
+
+.game-art__steam--two {
+  left: 53%;
+  height: 52px;
+  transform: rotate(7deg);
 }
 
 .ai-orbit {
@@ -762,6 +915,577 @@ a {
 
 .library--full .recipe-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.map-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.48fr) minmax(320px, 0.62fr);
+  gap: 18px;
+  align-items: start;
+  padding: 0 clamp(8px, 2.5vw, 38px);
+}
+
+.map-panel,
+.map-results {
+  border: 1px solid rgba(31, 47, 40, 0.09);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow);
+}
+
+.map-panel {
+  min-width: 0;
+  padding: clamp(22px, 3vw, 36px);
+  background:
+    radial-gradient(circle at 88% 0%, rgba(191, 75, 52, 0.07), transparent 20rem),
+    rgba(255, 253, 248, 0.79);
+}
+
+.map-panel__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+
+.map-panel__head h2,
+.map-results__head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(25px, 3vw, 36px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+.map-summary {
+  flex: 0 0 auto;
+  padding: 7px 11px;
+  color: #4d6f5d;
+  background: var(--green-light);
+  border-radius: 999px;
+  font-size: 10px;
+}
+
+.china-map-wrap {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 28% 20%, rgba(255, 255, 255, 0.95), transparent 34%),
+    #eef1e6;
+  border: 1px solid rgba(24, 63, 50, 0.09);
+  border-radius: 24px;
+}
+
+.china-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 410px;
+}
+
+.china-map__land,
+.china-map__taiwan,
+.china-map__waterline {
+  fill: url("#mapLandGradient");
+  stroke: rgba(24, 63, 50, 0.22);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.china-map__taiwan,
+.china-map__waterline {
+  stroke-width: 1.8;
+}
+
+.china-map__river {
+  fill: none;
+  stroke: rgba(94, 146, 157, 0.45);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 2 7;
+  vector-effect: non-scaling-stroke;
+}
+
+.china-map__river--south {
+  stroke: rgba(94, 146, 157, 0.3);
+}
+
+.map-marker {
+  cursor: pointer;
+  outline: none;
+}
+
+.map-marker__pulse {
+  fill: rgba(191, 75, 52, 0.08);
+  stroke: rgba(191, 75, 52, 0.24);
+  stroke-width: 1.5;
+  opacity: 0.55;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.map-marker__dot {
+  fill: #bf4b34;
+  stroke: #fffdf8;
+  stroke-width: 3;
+  filter: drop-shadow(0 6px 7px rgba(74, 34, 22, 0.26));
+  transition:
+    transform 180ms ease,
+    filter 180ms ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.map-marker.is-national .map-marker__dot {
+  fill: #183f32;
+}
+
+.map-marker.is-province .map-marker__dot {
+  fill: #3f7560;
+}
+
+.map-marker:hover .map-marker__dot,
+.map-marker:focus-visible .map-marker__dot,
+.map-marker.is-selected .map-marker__dot {
+  transform: scale(1.16);
+  filter: drop-shadow(0 8px 9px rgba(74, 34, 22, 0.34));
+}
+
+.map-marker.is-selected .map-marker__pulse {
+  opacity: 1;
+  stroke: rgba(191, 75, 52, 0.55);
+  animation: marker-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes marker-pulse {
+  50% {
+    transform: scale(1.16);
+    opacity: 0.5;
+  }
+}
+
+.map-marker__count {
+  fill: #fffaf1;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.map-marker__label {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.map-marker:hover .map-marker__label,
+.map-marker:focus-visible .map-marker__label,
+.map-marker.is-selected .map-marker__label {
+  opacity: 1;
+}
+
+.map-marker__label rect {
+  fill: #183f32;
+  filter: drop-shadow(0 5px 7px rgba(24, 63, 50, 0.2));
+}
+
+.map-marker__label text {
+  fill: #fffaf1;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.map-legend {
+  position: absolute;
+  left: 16px;
+  bottom: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 11px;
+  color: #596960;
+  background: rgba(255, 253, 248, 0.86);
+  border: 1px solid rgba(31, 47, 40, 0.09);
+  border-radius: 999px;
+  box-shadow: 0 8px 22px rgba(31, 47, 40, 0.08);
+  font-size: 9px;
+  backdrop-filter: blur(8px);
+}
+
+.map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #bf4b34;
+}
+
+.legend-dot--province {
+  background: #3f7560;
+}
+
+.legend-dot--national {
+  background: #183f32;
+}
+
+.map-footnote {
+  margin: 16px 4px 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.75;
+}
+
+.map-results {
+  position: sticky;
+  top: 20px;
+  min-width: 0;
+  min-height: 500px;
+  padding: 27px;
+  background: rgba(255, 253, 248, 0.84);
+}
+
+.map-results__head {
+  padding-bottom: 19px;
+  border-bottom: 1px solid var(--line);
+}
+
+.map-results__head h2 {
+  font-size: 27px;
+}
+
+.map-results__head > p:last-child {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.map-dish-list {
+  display: grid;
+  gap: 9px;
+  max-height: 610px;
+  margin-top: 17px;
+  padding-right: 2px;
+  overflow-y: auto;
+  scrollbar-color: rgba(31, 47, 40, 0.2) transparent;
+  scrollbar-width: thin;
+}
+
+.map-dish-card {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  color: var(--ink);
+  background: #fffdf8;
+  border: 1px solid rgba(31, 47, 40, 0.09);
+  border-radius: 15px;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    transform 170ms ease,
+    border-color 170ms ease,
+    box-shadow 170ms ease;
+}
+
+.map-dish-card:hover,
+.map-dish-card:focus-visible {
+  border-color: rgba(24, 63, 50, 0.25);
+  box-shadow: 0 9px 22px rgba(35, 48, 40, 0.08);
+  outline: 0;
+  transform: translateY(-2px);
+}
+
+.map-dish-card__icon {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  background: var(--green-light);
+  border-radius: 12px;
+  font-size: 25px;
+}
+
+.map-dish-card__copy {
+  min-width: 0;
+}
+
+.map-dish-card__copy small {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-dish-card__copy strong {
+  display: block;
+  margin: 3px 0 2px;
+  overflow: hidden;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-dish-card__copy span {
+  color: #607067;
+  font-size: 9px;
+}
+
+.map-dish-card__arrow {
+  color: rgba(31, 47, 40, 0.35);
+  font-size: 14px;
+}
+
+.map-empty {
+  padding: 38px 10px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.game-stage {
+  display: grid;
+  grid-template-columns: minmax(310px, 0.78fr) minmax(0, 1.22fr);
+  gap: clamp(32px, 6vw, 82px);
+  align-items: center;
+  margin: 0 clamp(8px, 2.5vw, 38px);
+  padding: clamp(28px, 4vw, 54px);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 8% 90%, rgba(191, 75, 52, 0.12), transparent 22rem),
+    rgba(255, 253, 248, 0.8);
+  border: 1px solid rgba(31, 47, 40, 0.09);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow);
+}
+
+.game-stage__visual {
+  position: relative;
+  min-height: 330px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at center, rgba(255, 255, 255, 0.78), transparent 50%),
+    linear-gradient(145deg, #dce8db, #f1dfbd);
+  border-radius: 44% 44% 26px 26px / 23% 23% 26px 26px;
+}
+
+.game-stage__visual::before {
+  content: "";
+  position: absolute;
+  inset: 18px;
+  border: 1px dashed rgba(24, 63, 50, 0.14);
+  border-radius: inherit;
+}
+
+.game-wok {
+  position: relative;
+  z-index: 2;
+  width: 220px;
+  height: 220px;
+  display: grid;
+  place-items: center;
+}
+
+.game-wok__pan {
+  width: 144px;
+  height: 144px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #d16d4c, #a53f2e);
+  border: 10px solid #fff4dc;
+  border-radius: 50%;
+  box-shadow:
+    0 24px 42px rgba(74, 43, 25, 0.22),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  font-size: 62px;
+  transform: rotate(-7deg);
+}
+
+.game-wok__steam {
+  position: absolute;
+  top: 8px;
+  width: 3px;
+  height: 57px;
+  background: linear-gradient(transparent, rgba(24, 63, 50, 0.28));
+  border-radius: 999px;
+  animation: steam-rise 2.6s ease-in-out infinite;
+}
+
+.game-wok__steam--one {
+  left: 86px;
+  transform: rotate(-12deg);
+}
+
+.game-wok__steam--two {
+  left: 110px;
+  height: 68px;
+  animation-delay: 350ms;
+  transform: rotate(4deg);
+}
+
+.game-wok__steam--three {
+  left: 136px;
+  animation-delay: 720ms;
+  transform: rotate(14deg);
+}
+
+@keyframes steam-rise {
+  50% {
+    opacity: 0.45;
+    transform: translateY(-8px) rotate(8deg);
+  }
+}
+
+.game-wok__ingredient {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: rgba(255, 253, 248, 0.9);
+  border: 1px solid rgba(31, 47, 40, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 9px 18px rgba(31, 47, 40, 0.09);
+  font-size: 22px;
+}
+
+.game-wok__ingredient--one {
+  top: 66px;
+  left: 0;
+  transform: rotate(-10deg);
+}
+
+.game-wok__ingredient--two {
+  top: 22px;
+  right: 2px;
+  transform: rotate(9deg);
+}
+
+.game-wok__ingredient--three {
+  right: 0;
+  bottom: 25px;
+  transform: rotate(-5deg);
+}
+
+.game-stage__orbit {
+  position: absolute;
+  border: 1px solid rgba(24, 63, 50, 0.12);
+  border-radius: 50%;
+}
+
+.game-stage__orbit--one {
+  width: 270px;
+  height: 270px;
+}
+
+.game-stage__orbit--two {
+  width: 350px;
+  height: 350px;
+  border-style: dashed;
+}
+
+.development-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  color: #8b442f;
+  background: #f6e5d8;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.development-badge i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 0 4px rgba(191, 75, 52, 0.11);
+}
+
+.game-stage__copy h2 {
+  margin: 17px 0 14px;
+  font-family: var(--serif);
+  font-size: clamp(38px, 5vw, 62px);
+  font-weight: 600;
+  letter-spacing: -0.055em;
+}
+
+.game-stage__lead {
+  max-width: 650px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.85;
+}
+
+.game-roadmap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 27px;
+}
+
+.game-roadmap > div {
+  min-height: 120px;
+  padding: 16px;
+  background: rgba(247, 242, 232, 0.8);
+  border: 1px solid rgba(31, 47, 40, 0.08);
+  border-radius: 15px;
+}
+
+.game-roadmap span {
+  display: block;
+  color: var(--red);
+  font-family: var(--serif);
+  font-size: 10px;
+}
+
+.game-roadmap strong {
+  display: block;
+  margin: 8px 0 5px;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.game-roadmap p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+.game-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 25px;
+}
+
+.game-actions .button:disabled {
+  cursor: not-allowed;
+  opacity: 0.68;
+  transform: none;
 }
 
 .assistant-view {
@@ -1916,6 +2640,59 @@ kbd {
   text-underline-offset: 3px;
 }
 
+.variant-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 19px;
+}
+
+.variant-switcher__label {
+  margin-right: 2px;
+  color: #53665a;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.variant-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  color: #44584d;
+  background: rgba(255, 253, 248, 0.67);
+  border: 1px solid rgba(31, 47, 40, 0.12);
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.variant-tab:hover {
+  transform: translateY(-1px);
+}
+
+.variant-tab small {
+  color: #8a938c;
+  font-size: 8px;
+  font-weight: 500;
+}
+
+.variant-tab.is-active {
+  color: #fffaf1;
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.variant-tab.is-active small {
+  color: rgba(255, 250, 241, 0.65);
+}
+
 .toast {
   position: fixed;
   left: 50%;
@@ -2001,6 +2778,14 @@ kbd {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .map-stage {
+    grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.7fr);
+  }
+
+  .china-map {
+    min-height: 350px;
+  }
+
   .recipe-card {
     grid-template-columns: 92px minmax(0, 1fr);
   }
@@ -2016,8 +2801,35 @@ kbd {
 }
 
 @media (max-width: 850px) {
+  .site-header {
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    padding: 14px 0 0;
+  }
+
   .site-nav {
+    order: 3;
+    width: 100%;
+    gap: 24px;
+    padding: 1px 0 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .site-nav::-webkit-scrollbar {
     display: none;
+  }
+
+  .site-nav a {
+    flex: 0 0 auto;
+  }
+
+  .site-nav a.is-active::after {
+    bottom: -7px;
+  }
+
+  .api-state {
+    margin-left: auto;
   }
 
   .hero {
@@ -2088,6 +2900,29 @@ kbd {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .map-stage {
+    grid-template-columns: 1fr;
+  }
+
+  .map-results {
+    position: static;
+    min-height: 0;
+  }
+
+  .map-dish-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: none;
+  }
+
+  .game-stage {
+    grid-template-columns: 1fr;
+  }
+
+  .game-stage__visual {
+    width: min(100%, 480px);
+    justify-self: center;
+  }
+
   .about-strip {
     grid-template-columns: 1fr;
   }
@@ -2136,6 +2971,24 @@ kbd {
 
   .hero {
     padding-top: 58px;
+  }
+
+  .china-map {
+    min-height: 285px;
+  }
+
+  .map-panel__head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .map-legend {
+    left: 10px;
+    bottom: 10px;
+    gap: 8px;
+    padding: 7px 9px;
+    font-size: 8px;
   }
 
   .hero h1 {
@@ -2235,6 +3088,38 @@ kbd {
 
   .library--full .recipe-grid {
     grid-template-columns: 1fr;
+  }
+
+  .map-panel,
+  .map-results {
+    padding: 19px 15px;
+    border-radius: 23px;
+  }
+
+  .map-dish-list {
+    grid-template-columns: 1fr;
+  }
+
+  .game-stage {
+    margin-right: 0;
+    margin-left: 0;
+    padding: 25px 20px 30px;
+  }
+
+  .game-stage__visual {
+    min-height: 285px;
+  }
+
+  .game-wok {
+    transform: scale(0.86);
+  }
+
+  .game-roadmap {
+    grid-template-columns: 1fr;
+  }
+
+  .game-roadmap > div {
+    min-height: 0;
   }
 
   .site-footer {

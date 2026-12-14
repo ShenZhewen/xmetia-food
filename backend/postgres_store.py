@@ -5,6 +5,35 @@ from typing import Any
 from recipe_store import RecipeStore
 
 
+def canonical_row_to_recipe(row: dict[str, Any]) -> dict[str, Any]:
+    recipe = dict(row["canonical"] or {})
+    recipe.update(
+        {
+            "dish_id": row.get("dish_id") or recipe.get("dish_id") or recipe["id"],
+            "dish_name": row.get("dish_name") or recipe.get("name", ""),
+            "variant_key": row.get("variant_key") or "classic",
+            "variant_name": row.get("variant_name") or "经典",
+            "published_rank": row.get("published_rank"),
+            "approval_score": (
+                float(row["review_score"])
+                if row.get("review_score") is not None
+                else recipe.get("approval_score")
+            ),
+        }
+    )
+    precision = row.get("geo_precision")
+    if precision:
+        recipe["location"] = {
+            "province": row.get("province") or "",
+            "city": row.get("city") or "",
+            "latitude": row.get("latitude"),
+            "longitude": row.get("longitude"),
+            "precision": precision,
+            "note": row.get("geo_note") or "",
+        }
+    return recipe
+
+
 class Database:
     def __init__(self, dsn: str):
         try:
@@ -44,14 +73,30 @@ class PostgresRecipeStore:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT canonical
-                    FROM recipes
-                    WHERE status IN ('reviewed', 'published')
-                    ORDER BY quality_score DESC, name
+                    SELECT
+                        r.canonical,
+                        r.dish_id,
+                        r.variant_key,
+                        r.variant_name,
+                        r.published_rank,
+                        r.review_score,
+                        d.canonical_name AS dish_name,
+                        d.province,
+                        d.city,
+                        d.latitude,
+                        d.longitude,
+                        d.geo_precision,
+                        d.geo_note
+                    FROM recipes AS r
+                    JOIN dishes AS d ON d.id = r.dish_id
+                    WHERE r.status = 'published'
+                      AND r.published_rank BETWEEN 1 AND 4
+                      AND d.status = 'published'
+                    ORDER BY d.canonical_name, r.published_rank, r.id
                     """
                 )
                 return [
-                    dict(row["canonical"])
+                    canonical_row_to_recipe(dict(row))
                     for row in cursor.fetchall()
                     if row.get("canonical")
                 ]
