@@ -18,7 +18,12 @@ from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.redis_client import CacheAndRateLimitService
 from app.models.ingestion import RecipeReviewRun, RecipeRevision
-from app.models.recipe import Recipe, RecipeStep
+from app.models.recipe import Dish, Ingredient, Recipe, RecipeIngredient, RecipeStep
+from app.services.ingredient_catalog import (
+    COMPOUND_INGREDIENT_SPLITS,
+    find_missing_step_seasonings,
+    lookup_ingredient_spec,
+)
 
 logger = logging.getLogger("xmetai.qa")
 
@@ -60,24 +65,45 @@ COOKING_DURATION_BOUNDS: dict[str, tuple[int, int]] = {
     "其他": (0, 14400),
 }
 
-QA_SYSTEM_PROMPT = """你是中式菜谱的资深质检编辑，负责用“保姆级”标准质检并规范化家常菜谱。
-只允许做四件事：
-1. 改写每一步的措辞：动词开头、短句、每步不超过 85 字，专业词首次出现加括号解释；
-2. 为每一步补全火力档（小火/中小火/中火/中大火/大火 或 null）、时长区间（秒）和可观察的结束判据；
-3. 为整道菜补充失败提示（糊锅、出水、粘锅、过咸怎么办）、食品安全提示与所属风味地域（如 江南/川渝/岭南/齐鲁/东北/湘赣/闽台/华北/西北 等具体或宽泛地域，绝不要写“全国流传”）；
-4. 给出客观分项评分（0-100）：clarity(清晰度)、completeness(完整度)、safety(安全性)、authenticity(合理性)。
+QA_SYSTEM_PROMPT = """你是中式菜谱的资深质检编辑，负责把家常菜谱整理成真正“新手零翻车”的保姆级标准。
+你必须完成五件事：
+1. **规范化并补全备料清单（ingredients 主料 + seasonings 调味与香辛料）**：
+   - 必须把「葱姜蒜」「葱姜」「姜蒜」「油盐」等复合词拆分为独立标准食材（如 小葱、姜、大蒜）；
+   - 必须反查全部步骤，把步骤中出现但原清单遗漏的每一种食材和调料（如酱油/生抽、料酒、白糖、食用油、盐等）100% 补全进备料清单；
+   - **禁止使用“适量/少许/若干”作为唯一用量**！根据主料份量推算合理的精确克重或毫升数（quantity + unit），并在 household_ref 里给出新手秒懂的生活化参照系（例如：“约2个500ml矿泉水瓶盖”、“约1瓷勺”、“约3片硬币厚度”、“约3瓣拍碎”、“半个矿泉水瓶盖平铺”）。
+2. **改写每一步的措辞**：动词开头、短句、每步不超过 85 字，专业词首次出现加括号解释，且每步必须包含至少一个具体数字（尺寸/时长/温度/用量）。
+3. **补全火候、时长与判据**：火力档只能是 小火/中小火/中火/中大火/大火 或 null；时长写秒数区间并给出可观察的视觉/嗅觉判据。
+4. **补充失败提示、安全提示与风味地域**：给出具体省份或文化风味片区（如 江南/川渝/岭南/齐鲁/东北/湘赣/闽台/华北/西北），**绝不要写“全国流传”**。
+5. **给出 4 维客观评分（0-100）**：clarity、completeness、safety、authenticity。
 
 严格禁止（防幻觉红线）：
 - 新增、删除或合并步骤，输出 steps 数量必须与输入完全一致；
-- 新增食材，或改动任何主料/调味料名称与用量；
 - 编造原文不存在的烹饪工艺或精确热量/营养数字；
-- 出现“炒熟即可 / 看着办 / 自行调整”等空洞表述。
+- 备料清单里保留「葱姜蒜」等合并食材，或留空/只写「适量」；
+- 出现「炒熟即可 / 看着办 / 自行调整」等空洞表述。
 
-每一步的 instruction 必须包含至少一个具体数字（尺寸、时长、温度或用量）。
 只输出严格合法的 JSON，不要输出 Markdown 代码块。"""
 
 QA_USER_TEMPLATE = """请质检并规范化以下菜谱，输出 JSON：
 {{
+  "ingredients": [
+    {{
+      "name": "标准主料名（如 螺蛳）",
+      "quantity": 500,
+      "unit": "克",
+      "amount_text": "500克",
+      "household_ref": "约1斤"
+    }}
+  ],
+  "seasonings": [
+    {{
+      "name": "标准调料/香辛料名（拆分葱姜蒜，补齐步骤中提到的所有调料）",
+      "quantity": 15,
+      "unit": "毫升",
+      "amount_text": "15毫升",
+      "household_ref": "约1瓷勺 / 约2个500ml矿泉水瓶盖"
+    }}
+  ],
   "steps": [
     {{
       "instruction": "改写后的步骤（动词开头，含具体数字）",
@@ -91,7 +117,7 @@ QA_USER_TEMPLATE = """请质检并规范化以下菜谱，输出 JSON：
   "time_minutes": 20,
   "region": {{
     "province": "江南 或 具体省份（如 四川省/广东省/浙江省，不要写全国）",
-    "city": "代表城市或风味片区（如 太湖流域/成都市/杭州市，不要写全国流传）",
+    "city": "代表城市或风味片区（如 江浙水乡/成都市/杭州市，不要写全国流传）",
     "latitude": 30.27,
     "longitude": 120.15,
     "note": "一句话地域风味考据"
@@ -114,7 +140,7 @@ def validate_qa_output(
     original_steps: list[str],
     ai_result: dict[str, Any],
 ) -> list[str]:
-    """Anti-hallucination guardrails for DeepSeek QA output."""
+    """Anti-hallucination + prep-list completeness guardrails for DeepSeek QA output."""
     issues: list[str] = []
     steps = ai_result.get("steps")
     if not isinstance(steps, list) or len(steps) != len(original_steps):
@@ -123,11 +149,13 @@ def validate_qa_output(
         )
         return issues
 
+    step_texts: list[str] = []
     for idx, step in enumerate(steps, start=1):
         if not isinstance(step, dict):
             issues.append(f"第 {idx} 步不是合法对象")
             continue
         instr = str(step.get("instruction") or "").strip()
+        step_texts.append(instr)
         if not instr:
             issues.append(f"第 {idx} 步内容为空")
         elif len(instr) > 120:
@@ -157,6 +185,26 @@ def validate_qa_output(
                 if dur[1] > hi * 1.5 or dur[0] < max(0, lo // 2):
                     issues.append(f"第 {idx} 步（{method}）时长 {dur} 超出常识区间 [{lo}, {hi}]")
 
+    # Validate normalized ingredients/seasonings when provided
+    all_items = list(ai_result.get("ingredients") or []) + list(ai_result.get("seasonings") or [])
+    if all_items:
+        listed_names: list[str] = []
+        for item in all_items:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or "").strip()
+            amt = str(item.get("amount_text") or "").strip()
+            qty = item.get("quantity")
+            listed_names.append(name)
+            if name in COMPOUND_INGREDIENT_SPLITS:
+                issues.append(f"备料清单未拆分复合食材：{name}")
+            if qty is None and (not amt or amt in ("适量", "少许", "若干")):
+                issues.append(f"食材「{name}」不能只写适量，必须给出精确数值与生活化参照系")
+
+        missing = find_missing_step_seasonings(step_texts, listed_names)
+        if missing:
+            issues.append(f"步骤中提到了以下调料，但备料清单遗漏：{', '.join(missing)}")
+
     return issues
 
 
@@ -184,7 +232,7 @@ def compute_overall_score(
 
 
 class AiQaService:
-    """DeepSeek-powered recipe quality inspection with anti-hallucination self-correction."""
+    """DeepSeek-powered recipe quality inspection with ingredient normalization & self-correction."""
 
     def __init__(
         self,
@@ -253,7 +301,6 @@ class AiQaService:
         ai_result: dict[str, Any] | None = None
         last_issues: list[str] = []
 
-        # Up to 2 passes: pass 2 feeds validation issues back for self-correction
         for attempt in range(1, 3):
             raw_content = await self._call_deepseek_json(messages)
             try:
@@ -279,7 +326,7 @@ class AiQaService:
                 messages.append(
                     {
                         "role": "user",
-                        "content": "你的输出未通过防幻觉质检，请仅修正以下问题并重新输出完整 JSON：\n- "
+                        "content": "你的输出未通过防幻觉与备料一致性校验，请仅修正以下问题并重新输出完整 JSON：\n- "
                         + "\n- ".join(issues),
                     }
                 )
@@ -310,17 +357,19 @@ class AiQaService:
                 "latency_ms": latency_ms,
             }
 
+        norm_main = list(ai_result.get("ingredients") or [])
+        norm_seas = list(ai_result.get("seasonings") or [])
+        total_ings = len(norm_main) + len(norm_seas) or len(recipe.ingredients)
         overall_score = compute_overall_score(
             ai_result,
             len(orig_steps),
-            len(recipe.ingredients),
+            total_ings,
             has_cover_image=recipe.cover_media_id is not None,
         )
         verdict = "approve" if overall_score >= 82 else "needs_revision"
         rationale = str(ai_result.get("rationale") or f"DeepSeek 质检完成，综合分 {overall_score}")
 
         if apply_changes:
-            # Record revision snapshot before modifying steps
             rev_count = int(
                 (
                     await self.db.execute(
@@ -340,6 +389,58 @@ class AiQaService:
                     created_by=REVIEWER_NAME,
                 )
             )
+
+            # Update normalized ingredients & seasonings (linked to base Ingredient catalog)
+            if norm_main or norm_seas:
+                await self.db.execute(
+                    delete(RecipeIngredient).where(RecipeIngredient.recipe_id == recipe.id)
+                )
+                for section, items in (("main", norm_main), ("seasoning", norm_seas)):
+                    pos = 0
+                    for item in items:
+                        if not isinstance(item, dict):
+                            continue
+                        raw_name = str(item.get("name") or "").strip()
+                        if not raw_name:
+                            continue
+                        pos += 1
+                        spec = lookup_ingredient_spec(raw_name)
+                        canon_name = spec.canonical_name if spec else raw_name[:100]
+                        ing_obj = (
+                            await self.db.execute(
+                                select(Ingredient).where(Ingredient.canonical_name == canon_name)
+                            )
+                        ).scalar_one_or_none()
+                        if ing_obj is None:
+                            ing_obj = Ingredient(
+                                canonical_name=canon_name,
+                                category=(spec.category if spec else ("调味" if section == "seasoning" else "主料")),
+                            )
+                            self.db.add(ing_obj)
+                            await self.db.flush()
+
+                        qty_val = item.get("quantity")
+                        qty = Decimal(str(qty_val)) if isinstance(qty_val, (int, float)) else None
+                        unit = str(item.get("unit") or "").strip() or None
+                        amt_text = str(item.get("amount_text") or "").strip()
+                        if not amt_text and qty is not None:
+                            amt_text = f"{qty_val}{unit or ''}"
+                        ref_note = str(item.get("household_ref") or "").strip() or None
+
+                        self.db.add(
+                            RecipeIngredient(
+                                recipe_id=recipe.id,
+                                ingredient_id=ing_obj.id,
+                                section=section,
+                                raw_name=raw_name[:120],
+                                normalized_name=canon_name.lower(),
+                                amount_text=amt_text[:80],
+                                quantity=qty,
+                                unit=unit[:32] if unit else None,
+                                note=ref_note[:160] if ref_note else None,
+                                position=pos,
+                            )
+                        )
 
             # Preserve existing per-step media_id when rewriting step instructions
             existing_media_by_pos = {
@@ -378,7 +479,6 @@ class AiQaService:
             recipe.review_score = Decimal(str(overall_score))
             recipe.version += 1
 
-            # Update Dish region if DeepSeek returned a valid non-generic region
             reg = ai_result.get("region")
             if isinstance(reg, dict) and reg.get("province") and reg.get("city"):
                 prov = str(reg["province"]).strip()
@@ -395,8 +495,6 @@ class AiQaService:
                     and -90 <= lat <= 90
                     and -180 <= lng <= 180
                 ):
-                    from app.models.recipe import Dish
-
                     dish = (
                         await self.db.execute(select(Dish).where(Dish.id == recipe.dish_id))
                     ).scalar_one_or_none()
@@ -427,8 +525,7 @@ class AiQaService:
         )
         await self.db.commit()
 
-        # Invalidate Redis caches for this recipe
-        cache_keys = [f"recipe:detail:{recipe.id}", f"recipe:detail:{recipe.slug}", "stats:overview"]
+        cache_keys = [f"recipe:detail:{recipe.id}", f"recipe:detail:{recipe.slug}", "stats:overview", "map:regions"]
         if recipe.legacy_id:
             cache_keys.append(f"recipe:detail:{recipe.legacy_id}")
         await self.cache.delete(*cache_keys)
@@ -441,6 +538,8 @@ class AiQaService:
             "review_score": overall_score,
             "scores": ai_result.get("scores") or {},
             "rationale": rationale,
+            "ingredients_count": len(norm_main),
+            "seasonings_count": len(norm_seas),
             "steps_count": len(ai_result["steps"]),
             "latency_ms": latency_ms,
         }
@@ -455,7 +554,7 @@ class AiQaService:
             "model": self.settings.deepseek_model,
             "messages": messages,
             "temperature": 0.2,
-            "max_tokens": 2200,
+            "max_tokens": 2600,
             "response_format": {"type": "json_object"},
             "stream": False,
         }

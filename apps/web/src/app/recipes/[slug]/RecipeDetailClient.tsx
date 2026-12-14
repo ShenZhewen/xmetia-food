@@ -273,8 +273,13 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                           </span>
                           {item.name}
                         </span>
-                        <span className="font-medium text-forest">
-                          {formatAmount(item.quantity, item.unit, item.amount)}
+                        <span className="text-right">
+                          <span className="block font-medium text-forest">
+                            {formatAmount(item.quantity, item.unit, item.amount)}
+                          </span>
+                          {item.note && (
+                            <span className="block text-[11px] text-ink-muted">{item.note}</span>
+                          )}
                         </span>
                       </button>
                     </li>
@@ -311,8 +316,13 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                             </span>
                             {item.name}
                           </span>
-                          <span className="text-ink-muted">
-                            {formatAmount(item.quantity, item.unit, item.amount)}
+                          <span className="text-right">
+                            <span className="block font-medium text-ink">
+                              {formatAmount(item.quantity, item.unit, item.amount)}
+                            </span>
+                            {item.note && (
+                              <span className="block text-[11px] text-ink-muted">{item.note}</span>
+                            )}
                           </span>
                         </button>
                       </li>
