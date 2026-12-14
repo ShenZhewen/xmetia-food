@@ -430,6 +430,39 @@ CREATE INDEX IF NOT EXISTS idx_recipe_review_runs_recipe
 CREATE INDEX IF NOT EXISTS idx_recipe_review_runs_dish
     ON recipe_review_runs (dish_id, verdict, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS game_levels (
+    id BIGSERIAL PRIMARY KEY,
+    level_key TEXT NOT NULL,
+    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL CHECK (version > 0),
+    status TEXT NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft', 'reviewed', 'published', 'archived')),
+    title TEXT NOT NULL,
+    subtitle TEXT NOT NULL DEFAULT '',
+    difficulty TEXT NOT NULL DEFAULT '简单'
+        CHECK (difficulty IN ('简单', '中等', '进阶')),
+    estimated_seconds INTEGER NOT NULL DEFAULT 180
+        CHECK (estimated_seconds > 0),
+    sort_order INTEGER NOT NULL DEFAULT 100,
+    config JSONB NOT NULL,
+    reviewed_by TEXT,
+    review_notes TEXT NOT NULL DEFAULT '',
+    reviewed_at TIMESTAMPTZ,
+    published_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (level_key, version)
+);
+
+-- A concrete recipe variant may have many draft/reviewed versions,
+-- but only one version can be visible to players at a time.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_game_levels_one_published_per_recipe
+    ON game_levels (recipe_id)
+    WHERE status = 'published';
+
+CREATE INDEX IF NOT EXISTS idx_game_levels_status
+    ON game_levels (status, recipe_id);
+
 CREATE TABLE IF NOT EXISTS chat_sessions (
     session_id TEXT PRIMARY KEY,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

@@ -10,6 +10,7 @@ from ai_client import DeepSeekClient
 from chat_store import create_chat_store
 from chat_engine import ChatEngine
 from config import Settings
+from game_repository import build_game_level_store
 from store_factory import build_recipe_store
 
 
@@ -20,6 +21,11 @@ store, database, redis_service, service_health = build_recipe_store(
     settings,
 )
 engine = ChatEngine(store)
+game_store = build_game_level_store(
+    database,
+    store,
+    BASE_DIR / "data" / "game_levels.json",
+)
 chat_store = create_chat_store(BASE_DIR / "data" / "xmetai_food.db", database)
 ai_client = DeepSeekClient()
 
@@ -69,8 +75,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                     "database": service_health["database"],
                     "redis": service_health["redis"],
                     "recipe_count": len(store.all()),
+                    "game_level_count": len(game_store.list_published()),
                 }
             )
+            return
+        if path == "/api/game-levels":
+            levels = game_store.list_published()
+            self._send_json({"items": levels, "total": len(levels)})
             return
         if path == "/api/stats":
             self._send_json(store.stats())

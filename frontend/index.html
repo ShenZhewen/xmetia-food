@@ -9,7 +9,9 @@
     />
     <meta name="theme-color" content="#183f32" />
     <title>灶见 · AI 菜谱工作台</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./game.css" />
   </head>
   <body>
     <div class="page-grain" aria-hidden="true"></div>
@@ -152,13 +154,13 @@
                   <i class="game-art__steam game-art__steam--one"></i>
                   <i class="game-art__steam game-art__steam--two"></i>
                   <b>🍳</b>
-                  <span>开发中</span>
+                  <span>4 关开放</span>
                 </span>
                 <span class="entry-card__copy">
                   <span class="entry-card__label">KITCHEN PLAYGROUND</span>
                   <strong>做菜小游戏</strong>
-                  <span>备菜、掌火候、调味、出餐评分——把一道菜做成可以玩的厨房挑战。玩法正在开发中。</span>
-                  <span class="entry-card__action">查看开发预告 <i>↗</i></span>
+                  <span>备菜、掌火候、调味、出餐评分——从真实菜谱出发，在两三分钟内完成一局厨房挑战。</span>
+                  <span class="entry-card__action">进入灶台闯关 <i>↗</i></span>
                 </span>
               </a>
             </div>
@@ -432,65 +434,119 @@
                 <h1>把下厨，玩成一局</h1>
               </div>
               <p>
-                这是一个正在设计中的模拟做菜网页小游戏。
-                现在先展示玩法和页面概念，实际交互关卡将在下一阶段开放。
+                四道审核关卡都从真实菜谱拆解而来。选菜、看准火候、调对味道、及时出餐，
+                每一步都会给出原因和分数。
               </p>
             </div>
           </div>
 
-          <section class="game-stage" aria-labelledby="gameTitle">
-            <div class="game-stage__visual" aria-hidden="true">
-              <div class="game-wok">
-                <span class="game-wok__steam game-wok__steam--one"></span>
-                <span class="game-wok__steam game-wok__steam--two"></span>
-                <span class="game-wok__steam game-wok__steam--three"></span>
-                <span class="game-wok__pan">🥘</span>
-                <span class="game-wok__ingredient game-wok__ingredient--one">🍅</span>
-                <span class="game-wok__ingredient game-wok__ingredient--two">🥚</span>
-                <span class="game-wok__ingredient game-wok__ingredient--three">🧂</span>
-              </div>
-              <span class="game-stage__orbit game-stage__orbit--one"></span>
-              <span class="game-stage__orbit game-stage__orbit--two"></span>
-            </div>
-
-            <div class="game-stage__copy">
-              <span class="development-badge"><i aria-hidden="true"></i> 开发中</span>
-              <h2 id="gameTitle">灶台实验室</h2>
-              <p class="game-stage__lead">
-                未来你可以从一道真实菜谱出发，在限时关卡里完成切配、控火、调味和装盘。
-                系统会根据顺序、火候和口味给出评分，也会告诉你哪一步可以做得更好。
-              </p>
-
-              <div class="game-roadmap">
-                <div>
-                  <span>01</span>
-                  <strong>备菜</strong>
-                  <p>按顺序处理食材，认识份量与切法。</p>
-                </div>
-                <div>
-                  <span>02</span>
-                  <strong>火候</strong>
-                  <p>盯住锅温和时机，别让食材过火。</p>
-                </div>
-                <div>
-                  <span>03</span>
-                  <strong>调味</strong>
-                  <p>在甜、咸、酸、辣之间找到平衡。</p>
-                </div>
-                <div>
-                  <span>04</span>
-                  <strong>出餐</strong>
-                  <p>得到步骤分、口味分和出餐评价。</p>
-                </div>
-              </div>
-
-              <div class="game-actions">
-                <button class="button button--primary" type="button" disabled>
-                  关卡制作中
+          <section class="game-shell" id="gameShell" aria-label="灶台实验室">
+            <div class="game-toolbar">
+              <div class="game-toolbar__lead">
+                <button class="game-back-button" id="gameBackButton" type="button" hidden>
+                  ← 关卡大厅
                 </button>
-                <a class="button button--quiet" href="#recipes">先去挑一道菜 ↗</a>
+                <span class="game-mode-pill" id="gameModePill">经典闯关</span>
+                <span class="game-toolbar__summary" id="gameToolbarSummary">正在加载关卡…</span>
+              </div>
+              <div class="game-toolbar__actions">
+                <button
+                  class="game-tool-button"
+                  id="gameMuteButton"
+                  type="button"
+                  aria-pressed="false"
+                >
+                  音效：开
+                </button>
+                <button class="game-tool-button" id="gameResetButton" type="button">
+                  重置本机进度
+                </button>
               </div>
             </div>
+
+            <div class="game-loading" id="gameLoading">
+              <span aria-hidden="true">🍳</span>
+              <p>正在把四道菜端上灶台…</p>
+            </div>
+
+            <section class="game-lobby" id="gameLobby" hidden>
+              <div class="game-lobby__head">
+                <div>
+                  <p class="section-kicker">已审核关卡 · 4 STAGES</p>
+                  <h2>挑一道菜，开一局</h2>
+                </div>
+                <p>
+                  每关约 2～4 分钟。第一次完成后会解锁挑战模式：
+                  卡片打乱、隐藏用量数字、时机窗口缩短 15%。
+                </p>
+              </div>
+              <div class="game-level-grid" id="gameLevelGrid"></div>
+            </section>
+
+            <section class="game-play" id="gamePlay" hidden>
+              <div class="game-stage-track" id="gameStageTrack" aria-label="四阶段进度"></div>
+              <div class="game-play__grid">
+                <aside class="game-kitchen" id="gameKitchen" aria-hidden="true">
+                  <div class="game-kitchen__halo"></div>
+                  <span class="game-kitchen__steam game-kitchen__steam--one"></span>
+                  <span class="game-kitchen__steam game-kitchen__steam--two"></span>
+                  <span class="game-kitchen__steam game-kitchen__steam--three"></span>
+                  <div class="game-kitchen__wok">
+                    <span class="game-kitchen__food" id="gameKitchenFood">🍅</span>
+                  </div>
+                  <div class="game-kitchen__plate">
+                    <strong id="gameKitchenDish">番茄炒蛋</strong>
+                    <span id="gameKitchenVariant">家常咸鲜</span>
+                  </div>
+                </aside>
+
+                <div class="game-workbench">
+                  <div class="game-workbench__meta">
+                    <span id="gameStageName">备菜</span>
+                    <span id="gameStepCount">第 1 / 10 步</span>
+                    <strong id="gameStageScore">本阶段 25 分</strong>
+                  </div>
+                  <div class="game-progress-line" aria-hidden="true">
+                    <i id="gameProgressFill"></i>
+                  </div>
+                  <p class="game-task-kicker" id="gameTaskKicker">动手操作</p>
+                  <h2 id="gameTaskPrompt">正在准备下一刀…</h2>
+                  <div class="game-task-body" id="gameTaskBody"></div>
+                  <div class="game-feedback" id="gameFeedback" role="status" aria-live="polite"></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="game-result" id="gameResult" hidden>
+              <div class="game-result__head">
+                <p class="section-kicker">出餐完成 · RESULT</p>
+                <span class="game-result__dish" id="gameResultDish">番茄炒蛋 · 家常咸鲜</span>
+                <div class="game-stars" id="gameResultStars" aria-label="星级"></div>
+                <strong class="game-result__total" id="gameResultTotal">0 分</strong>
+                <p class="game-result__best" id="gameResultBest"></p>
+              </div>
+              <div class="game-result__body">
+                <div class="game-score-grid" id="gameScoreGrid"></div>
+                <div class="game-advice">
+                  <span>最关键的一条改进建议</span>
+                  <p id="gameResultAdvice"></p>
+                </div>
+              </div>
+              <div class="game-result__actions">
+                <button class="button button--primary" id="gameRetryButton" type="button">
+                  再来一次
+                </button>
+                <button class="button button--quiet" id="gameChallengeButton" type="button" hidden>
+                  挑战模式
+                </button>
+                <button class="button button--quiet" id="gameNextButton" type="button">
+                  下一道菜
+                </button>
+                <button class="game-text-button" id="gameResultLobbyButton" type="button">
+                  回到关卡大厅
+                </button>
+              </div>
+            </section>
           </section>
         </section>
       </main>
@@ -512,6 +568,8 @@
 
     <noscript>请启用 JavaScript 以使用灶见菜谱服务。</noscript>
     <script src="./map-model.js" defer></script>
+    <script src="./game-engine.js" defer></script>
+    <script src="./game-ui.js" defer></script>
     <script src="./app.js" defer></script>
   </body>
 </html>

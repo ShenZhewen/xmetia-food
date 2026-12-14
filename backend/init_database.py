@@ -4,6 +4,8 @@ import argparse
 from pathlib import Path
 
 from config import Settings
+from game_levels import load_level_catalog
+from game_repository import GameLevelSeedRepository
 from postgres_store import Database
 from recipe_repository import PostgresRecipeWriter
 from recipe_store import RecipeStore
@@ -81,6 +83,9 @@ def main() -> None:
                 )
         inserted = seed_curated(writer)
         print(f"curated recipes inserted: {inserted}")
+        game_levels = load_level_catalog(BASE_DIR / "data" / "game_levels.json")
+        seeded_levels = GameLevelSeedRepository(database).seed(game_levels)
+        print(f"game levels seeded: {seeded_levels}")
 
 
 if __name__ == "__main__":

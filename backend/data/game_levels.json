@@ -1,0 +1,646 @@
+{
+  "version": 1,
+  "levels": [
+    {
+      "level_key": "tomato-eggs-savory",
+      "sort_order": 1,
+      "recipe_id": "tomato-eggs",
+      "version": 1,
+      "status": "published",
+      "title": "番茄炒蛋",
+      "subtitle": "家常咸鲜",
+      "difficulty": "简单",
+      "estimated_seconds": 150,
+      "reviewed_by": "灶见编辑规范 v1",
+      "review_notes": "已对照精选菜谱核对备菜、火候、调味与出锅顺序。",
+      "stages": [
+        {
+          "id": "prep",
+          "name": "备菜",
+          "points": 25,
+          "improvement": "先按顺序把番茄、鸡蛋和葱花备齐，再开火不慌乱。",
+          "tasks": [
+            {
+              "id": "savory-prep-order",
+              "kind": "sort",
+              "prompt": "把备菜操作排成顺手顺序",
+              "items": [
+                {"id": "tomato-cut", "label": "番茄切块", "icon": "🍅"},
+                {"id": "egg-beat", "label": "鸡蛋加盐打散", "icon": "🥚"},
+                {"id": "scallion-chop", "label": "葱切葱花", "icon": "🌱"}
+              ],
+              "correct_order": ["tomato-cut", "egg-beat", "scallion-chop"],
+              "explanation": "按菜谱先把三种备料处理好：番茄切块、鸡蛋加一小撮盐打散、葱切葱花。"
+            },
+            {
+              "id": "savory-egg-salt",
+              "kind": "choice",
+              "prompt": "鸡蛋液里先加哪一味？",
+              "options": [
+                {"id": "salt", "label": "一小撮盐", "amount": "一小撮", "icon": "🧂"},
+                {"id": "sugar", "label": "白糖", "amount": "半茶匙", "icon": "🍬"},
+                {"id": "vinegar", "label": "香醋", "amount": "1茶匙", "icon": "🥄"}
+              ],
+              "correct_option": "salt",
+              "explanation": "家常咸鲜版只在蛋液里加一小撮盐打底，糖留到炒番茄时再放。"
+            },
+            {
+              "id": "savory-cut-hold",
+              "kind": "hold",
+              "prompt": "按住刀柄，稳稳把番茄切成大小均匀的块",
+              "hold_label": "按住切块",
+              "duration_ms": 900,
+              "explanation": "大小相近的番茄块受热更均匀，炒的时候不容易一部分烂、一部分还生。"
+            }
+          ]
+        },
+        {
+          "id": "heat",
+          "name": "火候",
+          "points": 30,
+          "improvement": "蛋液刚凝固成大块就盛出，是嫩滑的关键。",
+          "tasks": [
+            {
+              "id": "savory-oil-amount",
+              "kind": "choice",
+              "prompt": "热锅后第一步放多少食用油？",
+              "options": [
+                {"id": "half", "label": "先放一半", "amount": "1汤匙", "icon": "🥄"},
+                {"id": "all", "label": "一次全放", "amount": "2汤匙", "icon": "🫗"},
+                {"id": "none", "label": "不放油", "amount": "0", "icon": "🚫"}
+              ],
+              "correct_option": "half",
+              "explanation": "菜谱要求先放一半油炒蛋，剩下的一半留给后面的番茄。"
+            },
+            {
+              "id": "savory-egg-timing",
+              "kind": "timing",
+              "prompt": "盯住蛋液状态，刚凝固成大块时立即盛出",
+              "action_label": "现在盛出",
+              "perfect_ms": 1200,
+              "ok_ms": 2000,
+              "limit_ms": 3000,
+              "explanation": "蛋液刚凝固成大块就盛出，回锅后才不会变老。"
+            },
+            {
+              "id": "savory-egg-hold",
+              "kind": "hold",
+              "prompt": "倒蛋液后稳住锅铲，轻推蛋液成大块",
+              "hold_label": "按住轻推",
+              "duration_ms": 1000,
+              "explanation": "轻推能让蛋液均匀受热，又不会把鸡蛋炒得太碎。"
+            }
+          ]
+        },
+        {
+          "id": "season",
+          "name": "调味",
+          "points": 25,
+          "improvement": "番茄先炒出汁，再用盐和半茶匙糖调成柔和咸鲜口。",
+          "tasks": [
+            {
+              "id": "savory-tomato-order",
+              "kind": "sort",
+              "prompt": "把炒番茄的步骤排好",
+              "items": [
+                {"id": "oil", "label": "补少量油", "icon": "🫗"},
+                {"id": "fry", "label": "下番茄中火翻炒", "icon": "🍅"},
+                {"id": "season", "label": "加盐和白糖", "icon": "🧂"},
+                {"id": "juice", "label": "炒到番茄出汁", "icon": "💧"}
+              ],
+              "correct_order": ["oil", "fry", "season", "juice"],
+              "explanation": "补油后先下番茄中火翻炒，再加盐和白糖，最后炒到番茄出汁。"
+            },
+            {
+              "id": "savory-sugar-amount",
+              "kind": "choice",
+              "prompt": "家常咸鲜版放多少白糖？",
+              "options": [
+                {"id": "pinch", "label": "少量白糖提鲜", "amount": "半茶匙", "icon": "🍬"},
+                {"id": "sweet", "label": "让甜味当主角", "amount": "1.5汤匙", "icon": "🍯"},
+                {"id": "none", "label": "完全不加糖", "amount": "0", "icon": "🚫"}
+              ],
+              "correct_option": "pinch",
+              "explanation": "半茶匙糖只负责提鲜和平衡番茄酸味，不会把菜做成甜口。"
+            }
+          ]
+        },
+        {
+          "id": "plate",
+          "name": "出餐",
+          "points": 20,
+          "improvement": "鸡蛋回锅后快速翻匀，葱花最后撒，趁热出锅。",
+          "tasks": [
+            {
+              "id": "savory-return-timing",
+              "kind": "timing",
+              "prompt": "倒回鸡蛋后快速翻匀，趁热马上出锅",
+              "action_label": "现在出锅",
+              "perfect_ms": 1000,
+              "ok_ms": 1700,
+              "limit_ms": 2600,
+              "explanation": "鸡蛋回锅只拌匀裹汁就够，久炒会让刚炒嫩的蛋块变老。"
+            },
+            {
+              "id": "savory-finish",
+              "kind": "choice",
+              "prompt": "出锅前最后撒上什么？",
+              "options": [
+                {"id": "scallion", "label": "葱花", "amount": "1根", "icon": "🌱"},
+                {"id": "sesame", "label": "熟芝麻", "amount": "少许", "icon": "⚪"},
+                {"id": "cilantro", "label": "香菜末", "amount": "少许", "icon": "🌿"}
+              ],
+              "correct_option": "scallion",
+              "explanation": "最后撒葱花，利用余温带出葱香，颜色也更清爽。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level_key": "tomato-eggs-sweet",
+      "sort_order": 2,
+      "recipe_id": "tomato-eggs-sweet",
+      "version": 1,
+      "status": "published",
+      "title": "番茄炒蛋",
+      "subtitle": "江南甜口",
+      "difficulty": "简单",
+      "estimated_seconds": 160,
+      "reviewed_by": "灶见编辑规范 v1",
+      "review_notes": "已对照江南甜口变体核对去皮切块、糖量与裹汁收尾。",
+      "stages": [
+        {
+          "id": "prep",
+          "name": "备菜",
+          "points": 25,
+          "improvement": "甜口版先给番茄去皮切小块，蛋液也要充分打散。",
+          "tasks": [
+            {
+              "id": "sweet-tomato-cut",
+              "kind": "choice",
+              "prompt": "江南甜口版怎么处理番茄？",
+              "options": [
+                {"id": "peeled-small", "label": "去皮切小块", "icon": "🍅"},
+                {"id": "big-chunks", "label": "不去皮切大块", "icon": "🍅"},
+                {"id": "whole", "label": "整颗下锅", "icon": "🍅"}
+              ],
+              "correct_option": "peeled-small",
+              "explanation": "去皮切小块更容易炒软出汁，口感也更细腻。"
+            },
+            {
+              "id": "sweet-prep-order",
+              "kind": "sort",
+              "prompt": "把三样备菜工作排序",
+              "items": [
+                {"id": "tomato", "label": "番茄去皮切小块", "icon": "🍅"},
+                {"id": "egg", "label": "鸡蛋加盐充分打散", "icon": "🥚"},
+                {"id": "scallion", "label": "葱切成葱花", "icon": "🌱"}
+              ],
+              "correct_order": ["tomato", "egg", "scallion"],
+              "explanation": "先处理番茄，再打散鸡蛋，最后切葱花备用。"
+            },
+            {
+              "id": "sweet-beat-hold",
+              "kind": "hold",
+              "prompt": "按住筷子，把鸡蛋充分打散",
+              "hold_label": "按住打散",
+              "duration_ms": 900,
+              "explanation": "蛋液打得越均匀，炒出的蛋块颜色和口感越一致。"
+            }
+          ]
+        },
+        {
+          "id": "heat",
+          "name": "火候",
+          "points": 30,
+          "improvement": "仍然先放一半油，蛋液刚凝固成大块就盛出。",
+          "tasks": [
+            {
+              "id": "sweet-oil",
+              "kind": "choice",
+              "prompt": "热锅后放多少食用油？",
+              "options": [
+                {"id": "half", "label": "先放一半", "amount": "1汤匙", "icon": "🥄"},
+                {"id": "more", "label": "多放一些", "amount": "3汤匙", "icon": "🫗"},
+                {"id": "none", "label": "不放油", "amount": "0", "icon": "🚫"}
+              ],
+              "correct_option": "half",
+              "explanation": "先放一半油炒蛋，另外一半留给原锅炒番茄。"
+            },
+            {
+              "id": "sweet-egg-timing",
+              "kind": "timing",
+              "prompt": "蛋液刚凝固成大块时，马上去盛出",
+              "action_label": "现在盛出",
+              "perfect_ms": 1200,
+              "ok_ms": 2000,
+              "limit_ms": 3000,
+              "explanation": "甜口版也要保持蛋块蓬松，不能把鸡蛋炒老。"
+            },
+            {
+              "id": "sweet-push-hold",
+              "kind": "hold",
+              "prompt": "倒蛋液后轻推成大块，不要炒碎",
+              "hold_label": "按住轻推",
+              "duration_ms": 1000,
+              "explanation": "轻推成大块，回锅后更容易均匀裹上甜酸汤汁。"
+            }
+          ]
+        },
+        {
+          "id": "season",
+          "name": "调味",
+          "points": 25,
+          "improvement": "炒软番茄后放一小撮盐和 1.5 汤匙糖，把汤汁收到略浓。",
+          "tasks": [
+            {
+              "id": "sweet-season-order",
+              "kind": "sort",
+              "prompt": "排好原锅炒番茄的顺序",
+              "items": [
+                {"id": "oil", "label": "原锅补油", "icon": "🫗"},
+                {"id": "soften", "label": "下番茄中火炒软", "icon": "🍅"},
+                {"id": "season", "label": "加盐和白糖", "icon": "🍬"},
+                {"id": "thicken", "label": "炒至出汁、略收浓", "icon": "💧"}
+              ],
+              "correct_order": ["oil", "soften", "season", "thicken"],
+              "explanation": "番茄先炒软，再加盐和糖继续翻炒，汤汁略收浓后才更挂蛋。"
+            },
+            {
+              "id": "sweet-sugar-amount",
+              "kind": "choice",
+              "prompt": "江南甜口版放多少白糖？",
+              "options": [
+                {"id": "light", "label": "只在番茄里放一点糖", "amount": "半茶匙", "icon": "🍬"},
+                {"id": "balanced", "label": "让糖成为明显甜味", "amount": "1.5汤匙", "icon": "🍯"},
+                {"id": "heavy", "label": "糖多到发腻", "amount": "3汤匙", "icon": "🍯"}
+              ],
+              "correct_option": "balanced",
+              "explanation": "甜口版用 1.5 汤匙白糖，搭配一小撮盐让甜味更圆润。"
+            }
+          ]
+        },
+        {
+          "id": "plate",
+          "name": "出餐",
+          "points": 20,
+          "improvement": "鸡蛋回锅后轻轻推匀裹汁，撒葱花就出锅。",
+          "tasks": [
+            {
+              "id": "sweet-fold",
+              "kind": "choice",
+              "prompt": "倒回鸡蛋后应该怎么处理？",
+              "options": [
+                {"id": "fold", "label": "轻轻推匀裹汁", "icon": "🥄"},
+                {"id": "sear", "label": "大火猛炒", "icon": "🔥"},
+                {"id": "boil", "label": "加水煮开", "icon": "💧"}
+              ],
+              "correct_option": "fold",
+              "explanation": "轻轻推匀能让蛋块裹上甜酸汤汁，猛炒会把蛋炒散炒老。"
+            },
+            {
+              "id": "sweet-plate-timing",
+              "kind": "timing",
+              "prompt": "蛋块均匀裹汁、撒上葱花后立即出锅",
+              "action_label": "现在出锅",
+              "perfect_ms": 1000,
+              "ok_ms": 1700,
+              "limit_ms": 2600,
+              "explanation": "汤汁裹匀后马上出锅，番茄的鲜甜和鸡蛋的嫩度都保留得住。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level_key": "scallion-oil-noodles",
+      "sort_order": 3,
+      "recipe_id": "scallion-oil-noodles",
+      "version": 1,
+      "status": "published",
+      "title": "葱油拌面",
+      "subtitle": "本帮葱油",
+      "difficulty": "中等",
+      "estimated_seconds": 190,
+      "reviewed_by": "灶见编辑规范 v1",
+      "review_notes": "已对照本帮葱油做法核对冷锅小火熬葱、酱汁回锅和趁热拌面。",
+      "stages": [
+        {
+          "id": "prep",
+          "name": "备菜",
+          "points": 25,
+          "improvement": "葱要切成长段，酱汁提前调匀，熬葱时才不手忙脚乱。",
+          "tasks": [
+            {
+              "id": "noodle-scallion-cut",
+              "kind": "choice",
+              "prompt": "葱油拌面的葱怎么切？",
+              "options": [
+                {"id": "long", "label": "切成长段", "icon": "🌱"},
+                {"id": "minced", "label": "切成细末", "icon": "🔪"},
+                {"id": "rings", "label": "切成薄圈", "icon": "🧅"}
+              ],
+              "correct_option": "long",
+              "explanation": "长段葱能慢慢熬到金黄焦香，又不至于很快炸碎。"
+            },
+            {
+              "id": "noodle-sauce-sort",
+              "kind": "sort",
+              "prompt": "先备好葱和调味汁",
+              "items": [
+                {"id": "cut", "label": "葱切成长段", "icon": "🌱"},
+                {"id": "pour", "label": "生抽、老抽和白糖混合", "icon": "🥄"},
+                {"id": "stir", "label": "搅拌到白糖溶化", "icon": "🥣"}
+              ],
+              "correct_order": ["cut", "pour", "stir"],
+              "explanation": "葱切好备用，生抽、老抽和白糖先混合到糖溶化。"
+            },
+            {
+              "id": "noodle-stir-hold",
+              "kind": "hold",
+              "prompt": "按住搅拌，让白糖在酱油里充分溶化",
+              "hold_label": "按住调匀",
+              "duration_ms": 800,
+              "explanation": "糖先溶化，之后回锅煮酱汁时味道才会均匀。"
+            }
+          ]
+        },
+        {
+          "id": "heat",
+          "name": "火候",
+          "points": 30,
+          "improvement": "冷锅下油和葱段，用小火慢炸到金黄焦香。",
+          "tasks": [
+            {
+              "id": "noodle-start",
+              "kind": "choice",
+              "prompt": "油和葱段什么时候下锅？",
+              "options": [
+                {"id": "cold", "label": "冷锅就放油和葱段", "icon": "🥘"},
+                {"id": "smoke", "label": "油冒烟后再放葱", "icon": "🔥"},
+                {"id": "boil", "label": "水开后再放油", "icon": "💧"}
+              ],
+              "correct_option": "cold",
+              "explanation": "冷锅放油和葱，温度一起慢慢升高，葱香才能充分释放。"
+            },
+            {
+              "id": "noodle-flame",
+              "kind": "choice",
+              "prompt": "熬葱油用什么火力？",
+              "options": [
+                {"id": "low", "label": "小火慢炸", "icon": "🕯️"},
+                {"id": "high", "label": "大火快炸", "icon": "🔥"},
+                {"id": "none", "label": "关火浸泡", "icon": "🚫"}
+              ],
+              "correct_option": "low",
+              "explanation": "全程小火慢熬，葱段才会金黄酥香而不发苦。"
+            },
+            {
+              "id": "noodle-scallion-timing",
+              "kind": "timing",
+              "prompt": "盯住葱段颜色，金黄焦香时关火",
+              "action_label": "现在关火",
+              "perfect_ms": 1300,
+              "ok_ms": 2100,
+              "limit_ms": 3100,
+              "explanation": "葱段刚金黄焦香就关火，颜色再深就容易带苦味。"
+            }
+          ]
+        },
+        {
+          "id": "season",
+          "name": "调味",
+          "points": 25,
+          "improvement": "关火稍降温再倒酱汁，重新小火煮到冒泡即可。",
+          "tasks": [
+            {
+              "id": "noodle-sauce-safety",
+              "kind": "timing",
+              "prompt": "葱油关火稍微降温后，再倒入调味汁",
+              "action_label": "现在倒酱汁",
+              "perfect_ms": 1000,
+              "ok_ms": 1700,
+              "limit_ms": 2600,
+              "explanation": "关火稍降温再倒酱汁，能避免酱油遇高温立刻焦糊发苦。"
+            },
+            {
+              "id": "noodle-sauce-order",
+              "kind": "sort",
+              "prompt": "把重新煮酱汁的步骤排好",
+              "items": [
+                {"id": "cool", "label": "关火稍降温", "icon": "⏳"},
+                {"id": "pour", "label": "倒入调味汁", "icon": "🥄"},
+                {"id": "relight", "label": "重新开小火", "icon": "🕯️"},
+                {"id": "bubble", "label": "煮至冒泡", "icon": "💧"}
+              ],
+              "correct_order": ["cool", "pour", "relight", "bubble"],
+              "explanation": "先稍降温再倒酱汁，随后重新小火煮到冒泡，葱油酱汁就完成了。"
+            }
+          ]
+        },
+        {
+          "id": "plate",
+          "name": "出餐",
+          "points": 20,
+          "improvement": "面条煮熟沥干后趁热拌，最后放上焦葱。",
+          "tasks": [
+            {
+              "id": "noodle-cook",
+              "kind": "choice",
+              "prompt": "面条煮好后怎么拌？",
+              "options": [
+                {"id": "hot", "label": "煮熟沥干，趁热拌入", "icon": "🍜"},
+                {"id": "cold", "label": "过冷水后再拌", "icon": "🧊"},
+                {"id": "soup", "label": "连汤一起拌", "icon": "🥣"}
+              ],
+              "correct_option": "hot",
+              "explanation": "趁热拌入葱油和酱汁，面条更容易吸香、拌匀。"
+            },
+            {
+              "id": "noodle-plate-order",
+              "kind": "sort",
+              "prompt": "完成最后一碗葱油拌面",
+              "items": [
+                {"id": "cook", "label": "面条煮熟沥干", "icon": "🍜"},
+                {"id": "mix", "label": "趁热拌入葱油酱汁", "icon": "🥢"},
+                {"id": "top", "label": "放上焦葱装碗", "icon": "🌱"}
+              ],
+              "correct_order": ["cook", "mix", "top"],
+              "explanation": "沥干后趁热拌匀，最后把金黄焦葱铺在面上，香气最完整。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level_key": "gongbao-jiding",
+      "sort_order": 4,
+      "recipe_id": "gongbao-jiding",
+      "version": 1,
+      "status": "published",
+      "title": "宫保鸡丁",
+      "subtitle": "经典川味",
+      "difficulty": "中等",
+      "estimated_seconds": 210,
+      "reviewed_by": "灶见编辑规范 v1",
+      "review_notes": "已对照经典川味菜谱核对腌鸡丁、炒花生、碗汁和关火拌花生。",
+      "stages": [
+        {
+          "id": "prep",
+          "name": "备菜",
+          "points": 25,
+          "improvement": "鸡丁先加一半生抽、盐和淀粉抓匀腌制，再切配菜。",
+          "tasks": [
+            {
+              "id": "gongbao-prep-order",
+              "kind": "sort",
+              "prompt": "把宫保鸡丁的备菜顺序排好",
+              "items": [
+                {"id": "cut-chicken", "label": "鸡腿肉去骨切丁", "icon": "🍗"},
+                {"id": "marinate", "label": "加一半生抽、盐和淀粉抓匀", "icon": "🥣"},
+                {"id": "cucumber", "label": "黄瓜切丁", "icon": "🥒"},
+                {"id": "scallion", "label": "葱切段", "icon": "🌱"}
+              ],
+              "correct_order": ["cut-chicken", "marinate", "cucumber", "scallion"],
+              "explanation": "鸡丁切好先腌 10 分钟，期间切黄瓜和葱段，时间利用最顺。"
+            },
+            {
+              "id": "gongbao-marinade",
+              "kind": "choice",
+              "prompt": "腌鸡丁时要加哪些料？",
+              "options": [
+                {"id": "correct", "label": "一半生抽、少许盐和淀粉", "icon": "🥣"},
+                {"id": "sugar", "label": "全部白糖和香醋", "icon": "🍬"},
+                {"id": "none", "label": "什么都不加", "icon": "🚫"}
+              ],
+              "correct_option": "correct",
+              "explanation": "一半生抽、少许盐和淀粉抓匀，能让鸡丁先入底味并保持滑嫩。"
+            },
+            {
+              "id": "gongbao-marinate-hold",
+              "kind": "hold",
+              "prompt": "按住抓拌，让淀粉和调味均匀裹住鸡丁",
+              "hold_label": "按住抓匀",
+              "duration_ms": 900,
+              "explanation": "抓匀后静置腌制，鸡丁下锅才不容易脱浆。"
+            }
+          ]
+        },
+        {
+          "id": "heat",
+          "name": "火候",
+          "points": 30,
+          "improvement": "花生冷锅小火炒香先盛出，鸡丁热油快滑到变色就盛出。",
+          "tasks": [
+            {
+              "id": "gongbao-peanut-sort",
+              "kind": "sort",
+              "prompt": "先处理花生，再滑炒鸡丁",
+              "items": [
+                {"id": "cold-peanut", "label": "冷锅小火炒花生", "icon": "🥜"},
+                {"id": "remove-peanut", "label": "盛出花生放凉", "icon": "🥣"},
+                {"id": "hot-chicken", "label": "热锅放油下鸡丁", "icon": "🍗"},
+                {"id": "remove-chicken", "label": "变色后盛出鸡丁", "icon": "🥣"}
+              ],
+              "correct_order": ["cold-peanut", "remove-peanut", "hot-chicken", "remove-chicken"],
+              "explanation": "花生先炒香盛出保持酥脆，再用热油把鸡丁快速滑炒到变色。"
+            },
+            {
+              "id": "gongbao-peanut-heat",
+              "kind": "choice",
+              "prompt": "花生米应该怎么炒香？",
+              "options": [
+                {"id": "cold-low", "label": "冷锅小火慢慢炒", "icon": "🕯️"},
+                {"id": "hot-high", "label": "热油大火猛炸", "icon": "🔥"},
+                {"id": "boil", "label": "加水煮", "icon": "💧"}
+              ],
+              "correct_option": "cold-low",
+              "explanation": "冷锅小火让花生从里到外均匀受热，不容易外焦里生。"
+            },
+            {
+              "id": "gongbao-chicken-timing",
+              "kind": "timing",
+              "prompt": "鸡丁快速滑炒，完全变色后立即盛出",
+              "action_label": "现在盛出",
+              "perfect_ms": 1200,
+              "ok_ms": 1900,
+              "limit_ms": 2800,
+              "explanation": "鸡丁只要滑炒到变色就盛出，回锅收汁时才不会过熟变柴。"
+            }
+          ]
+        },
+        {
+          "id": "season",
+          "name": "调味",
+          "points": 25,
+          "improvement": "先调好碗汁；底油炒香辣椒花椒后，倒碗汁大火快速收汁。",
+          "tasks": [
+            {
+              "id": "gongbao-sauce-sort",
+              "kind": "sort",
+              "prompt": "把调碗汁的顺序排好",
+              "items": [
+                {"id": "base", "label": "生抽、香醋、白糖混合", "icon": "🥄"},
+                {"id": "starch", "label": "加少许淀粉", "icon": "🥣"},
+                {"id": "water", "label": "加两汤匙清水调匀", "icon": "💧"}
+              ],
+              "correct_order": ["base", "starch", "water"],
+              "explanation": "先把基础味调好，再加淀粉和清水，碗汁下锅前要充分调匀。"
+            },
+            {
+              "id": "gongbao-aroma-timing",
+              "kind": "timing",
+              "prompt": "底油里下干辣椒和花椒，炒香后马上进入下一步",
+              "action_label": "现在下配菜",
+              "perfect_ms": 1100,
+              "ok_ms": 1800,
+              "limit_ms": 2700,
+              "explanation": "干辣椒和花椒炒出香味即可，炒糊会让整盘菜发苦。"
+            },
+            {
+              "id": "gongbao-sauce-heat",
+              "kind": "choice",
+              "prompt": "倒入碗汁后用什么火力收汁？",
+              "options": [
+                {"id": "high-fast", "label": "大火快速收汁", "icon": "🔥"},
+                {"id": "low-slow", "label": "小火慢慢煮", "icon": "🕯️"},
+                {"id": "off", "label": "关火浸泡", "icon": "🚫"}
+              ],
+              "correct_option": "high-fast",
+              "explanation": "大火快速收汁能形成亮芡，鸡丁和配菜也不会在锅里久煮。"
+            }
+          ]
+        },
+        {
+          "id": "plate",
+          "name": "出餐",
+          "points": 20,
+          "improvement": "花生一定等关火后再拌入，才能保持香脆。",
+          "tasks": [
+            {
+              "id": "gongbao-peanut-when",
+              "kind": "choice",
+              "prompt": "花生米什么时候拌进锅里？",
+              "options": [
+                {"id": "off", "label": "关火后最后拌入", "icon": "🥜"},
+                {"id": "boil", "label": "倒碗汁时一起煮", "icon": "💧"},
+                {"id": "start", "label": "一开始就回锅", "icon": "🔥"}
+              ],
+              "correct_option": "off",
+              "explanation": "关火后再拌入花生，花生不会回软，酥脆口感最明显。"
+            },
+            {
+              "id": "gongbao-plate-hold",
+              "kind": "hold",
+              "prompt": "按住锅铲，把花生和鸡丁轻轻翻匀",
+              "hold_label": "按住拌匀",
+              "duration_ms": 850,
+              "explanation": "轻轻翻匀就装盘，避免把花生翻碎，也让芡汁均匀挂在食材上。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

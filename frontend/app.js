@@ -65,6 +65,8 @@ const state = {
   runtimeRecipes: new Map(),
   mapMarkers: [],
   selectedMarkerId: "",
+  gameLevels: [],
+  pendingGameStart: null,
 };
 
 const elements = {
@@ -200,6 +202,37 @@ function applyView({ scroll = true } = {}) {
   }
   if (view === "map") {
     renderMap();
+  }
+  if (view === "game") {
+    if (window.XmetaiGameUI?.isReady?.()) {
+      if (!consumePendingGameStart()) {
+        window.XmetaiGameUI.enter();
+      }
+    }
+  } else {
+    window.XmetaiGameUI?.leave?.();
+  }
+}
+
+function consumePendingGameStart() {
+  const pending = state.pendingGameStart;
+  if (!pending || !window.XmetaiGameUI?.isReady?.()) return false;
+  state.pendingGameStart = null;
+  return window.XmetaiGameUI.launch(pending.levelKey, {
+    challenge: pending.challenge,
+  });
+}
+
+function launchGameLevel(levelKey, options = {}) {
+  state.pendingGameStart = {
+    levelKey,
+    challenge: Boolean(options.challenge),
+  };
+  closeRecipe();
+  if (currentView() === "game" && window.XmetaiGameUI?.isReady?.()) {
+    consumePendingGameStart();
+  } else {
+    window.location.hash = "#game";
   }
 }
 
@@ -646,6 +679,21 @@ function openRecipe(recipe) {
     location.province && location.city && location.province !== location.city
       ? `${location.province} · ${location.city}`
       : location.city || location.province;
+  const gameLevel = state.gameLevels.find(
+    (level) => level.recipe_id === recipe.id,
+  );
+  const gameButton = gameLevel
+    ? `
+      <button
+        class="button button--primary detail-game-button"
+        type="button"
+        data-start-game-level="${escapeHtml(gameLevel.level_key)}"
+      >
+        玩这道菜
+        <span>四阶段闯关 · 约 2～4 分钟</span>
+      </button>
+    `
+    : "";
   const variantSwitcher =
     variants.length > 1
       ? `
@@ -699,6 +747,7 @@ function openRecipe(recipe) {
             .map((tag) => `<span>${escapeHtml(tag)}</span>`)
             .join("")}
         </div>
+        ${gameButton}
         ${variantSwitcher}
       </div>
     </div>
@@ -839,6 +888,11 @@ function bindEvents() {
   });
 
   elements.recipeDetail.addEventListener("click", async (event) => {
+    const startGame = event.target.closest("[data-start-game-level]");
+    if (startGame) {
+      launchGameLevel(startGame.dataset.startGameLevel, { challenge: false });
+      return;
+    }
     const variant = event.target.closest("[data-variant-id]");
     if (!variant || variant.dataset.loading === "true") return;
     variant.dataset.loading = "true";
@@ -877,19 +931,29 @@ async function bootstrap() {
   applyView({ scroll: false });
 
   try {
-    const [health, stats, recipesPayload] = await Promise.all([
+    const gameLevelsPromise = api("/api/game-levels").catch((error) => {
+      console.error(error);
+      return { items: [], total: 0 };
+    });
+    const [health, stats, recipesPayload, gamePayload] = await Promise.all([
       api("/api/health"),
       api("/api/stats"),
       api("/api/recipes"),
+      gameLevelsPromise,
     ]);
     applyHealth(health);
     state.stats = stats;
     state.recipes = recipesPayload.items || [];
+    state.gameLevels = gamePayload.items || [];
     state.filteredRecipes = [...state.recipes];
     renderStats();
     renderTagFilters();
     renderRecipeGrid();
     renderMap();
+    window.XmetaiGameUI?.init({ levels: state.gameLevels });
+    if (currentView() === "game") {
+      applyView({ scroll: false });
+    }
   } catch (error) {
     elements.recipeGrid.setAttribute("aria-busy", "false");
     elements.recipeGrid.innerHTML = "";
@@ -898,6 +962,7 @@ async function bootstrap() {
     setApiStatus("offline", "服务未连接");
     setAiBadge("local", "等待服务");
     elements.deepseekState.textContent = "等待服务";
+    window.XmetaiGameUI?.init({ levels: [] });
     console.error(error);
   }
 }

@@ -8,12 +8,13 @@
 - 首页、全部菜谱、风味地图、AI 助手、做菜小游戏五个页面视图
 - 同一菜品可切换少量经过审核的做法，例如番茄炒蛋“家常咸鲜 / 江南甜口”
 - 风味地图按城市、省域、全国流传标注地域精度，不把全国流传菜硬归为某地独有
-- “做菜小游戏”展示开发中概念页及备菜、火候、调味、出餐四阶段规划
+- “做菜小游戏”提供 4 个已审核关卡，覆盖备菜、火候、调味、出餐四阶段，并支持错题解释、即时扣分、星级评分、本机最佳成绩和挑战模式
 - 菜名、食材和标签搜索
 - 菜品完整教程：份量、主食材、调味料、步骤和火候提示
 - DeepSeek 对话与本地菜谱引擎兜底
 - PostgreSQL 聊天记录持久化和历史恢复，本地开发可用 SQLite 回退
 - 桌面端和移动端响应式布局
+- 做菜小游戏使用 Web Audio 合成音效，无外部素材依赖；支持键盘、鼠标、触屏和拖拽操作
 
 ## 技术结构
 
@@ -23,6 +24,9 @@
 - `db/schema.sql`：PostgreSQL 主库表结构
 - Redis：采集队列、跨进程限速、去重和短期菜谱快照缓存
 - `backend/tests/`：后端单元测试
+- `backend/data/game_levels.json`：四道已发布关卡的审核版本与操作规则
+- `backend/game_repository.py`：关卡 PostgreSQL 仓储与本地 JSON 回退
+- `frontend/game-engine.js` / `frontend/game-ui.js`：游戏状态机和无框架交互层
 
 ## 本地启动
 
@@ -112,6 +116,7 @@ curl http://127.0.0.1:8010/api/health
 - `GET /api/stats`：菜谱统计
 - `GET /api/recipes?q=番茄&tag=快手`：搜索菜谱
 - `GET /api/recipes/{id}`：菜谱详情
+- `GET /api/game-levels`：已发布的游戏关卡、审核信息和四阶段任务
 - `POST /api/chat`：发送聊天消息
 - `GET /api/chat/history?session_id=...`：读取会话消息
 
@@ -130,6 +135,7 @@ DeepSeek 负责把 PostgreSQL 中检索得到的结构化菜谱整理成自然�
 
 ```powershell
 python -m unittest discover -s backend\tests -v
+node --test frontend\tests\*.test.js
 node --check frontend\app.js
 ```
 
