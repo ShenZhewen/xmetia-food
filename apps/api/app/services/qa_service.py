@@ -64,7 +64,7 @@ QA_SYSTEM_PROMPT = """你是中式菜谱的资深质检编辑，负责用“保�
 只允许做四件事：
 1. 改写每一步的措辞：动词开头、短句、每步不超过 85 字，专业词首次出现加括号解释；
 2. 为每一步补全火力档（小火/中小火/中火/中大火/大火 或 null）、时长区间（秒）和可观察的结束判据；
-3. 为整道菜补充失败提示（糊锅、出水、粘锅、过咸怎么办）与食品安全提示；
+3. 为整道菜补充失败提示（糊锅、出水、粘锅、过咸怎么办）、食品安全提示与所属风味地域（如 江南/川渝/岭南/齐鲁/东北/湘赣/闽台/华北/西北 等具体或宽泛地域，绝不要写“全国流传”）；
 4. 给出客观分项评分（0-100）：clarity(清晰度)、completeness(完整度)、safety(安全性)、authenticity(合理性)。
 
 严格禁止（防幻觉红线）：
@@ -89,6 +89,13 @@ QA_USER_TEMPLATE = """请质检并规范化以下菜谱，输出 JSON：
     }}
   ],
   "time_minutes": 20,
+  "region": {{
+    "province": "江南 或 具体省份（如 四川省/广东省/浙江省，不要写全国）",
+    "city": "代表城市或风味片区（如 太湖流域/成都市/杭州市，不要写全国流传）",
+    "latitude": 30.27,
+    "longitude": 120.15,
+    "note": "一句话地域风味考据"
+  }},
   "failure_hints": ["防翻车提示1", "防翻车提示2"],
   "scores": {{
     "clarity": 90,
@@ -370,6 +377,36 @@ class AiQaService:
                 recipe.time_minutes = int(ai_result["time_minutes"])
             recipe.review_score = Decimal(str(overall_score))
             recipe.version += 1
+
+            # Update Dish region if DeepSeek returned a valid non-generic region
+            reg = ai_result.get("region")
+            if isinstance(reg, dict) and reg.get("province") and reg.get("city"):
+                prov = str(reg["province"]).strip()
+                city = str(reg["city"]).strip()
+                lat = reg.get("latitude")
+                lng = reg.get("longitude")
+                if (
+                    prov
+                    and city
+                    and "全国" not in prov
+                    and "全国" not in city
+                    and isinstance(lat, (int, float))
+                    and isinstance(lng, (int, float))
+                    and -90 <= lat <= 90
+                    and -180 <= lng <= 180
+                ):
+                    from app.models.recipe import Dish
+
+                    dish = (
+                        await self.db.execute(select(Dish).where(Dish.id == recipe.dish_id))
+                    ).scalar_one_or_none()
+                    if dish is not None and (dish.geo_precision in ("pending", "national") or "全国" in dish.city):
+                        dish.province = prov[:64]
+                        dish.city = city[:64]
+                        dish.latitude = float(lat)
+                        dish.longitude = float(lng)
+                        dish.geo_precision = "province"
+                        dish.geo_note = str(reg.get("note") or "")[:300]
 
         self.db.add(
             RecipeReviewRun(

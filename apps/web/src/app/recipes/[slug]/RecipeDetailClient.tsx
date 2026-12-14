@@ -57,7 +57,7 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
   const scale = servings / Math.max(1, recipe.servings || 2);
 
   function formatAmount(quantity: number | null, unit: string | null, raw: string): string {
-    if (quantity === null) return raw || "适量";
+    if (quantity === null) return raw || "";
     const scaled = Math.round(quantity * scale * 10) / 10;
     return `${scaled}${unit || ""}`;
   }

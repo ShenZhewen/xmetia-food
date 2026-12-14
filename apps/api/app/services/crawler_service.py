@@ -72,8 +72,8 @@ def extract_douguo_html_recipe(html: str, base_url: str = "") -> dict[str, Any] 
         if og and "cookno.jpg" not in og.group(1):
             cover_url = urljoin(base_url, og.group(1).strip())
 
-    # Ingredients from <table class="retamr">
-    ingredients: list[str] = []
+    # Ingredients from <table class="retamr"> (keep name & amount cleanly separated)
+    ingredients: list[dict[str, str]] = []
     table_match = re.search(r'<table[^>]*class=["\'][^"\']*retamr[^"\']*["\'][^>]*>(.*?)</table>', html, re.S | re.I)
     if table_match:
         for td in re.findall(r"<td[^>]*>(.*?)</td>", table_match.group(1), re.S | re.I):
@@ -82,7 +82,7 @@ def extract_douguo_html_recipe(html: str, base_url: str = "") -> dict[str, Any] 
             ing_name = _clean_html_text(name_m.group(1)) if name_m else ""
             ing_amt = _clean_html_text(num_m.group(1)) if num_m else ""
             if ing_name:
-                ingredients.append(f"{ing_name} {ing_amt}".strip())
+                ingredients.append({"name": ing_name, "amount": ing_amt})
 
     # Steps & step images from <div class="stepcont ...">
     instructions: list[dict[str, Any]] = []
@@ -169,6 +169,42 @@ def _extract_image_url(raw: Any, base_url: str = "") -> str | None:
     return None
 
 
+SEASONING_KEYWORDS = (
+    "盐", "糖", "生抽", "老抽", "酱油", "醋", "料酒", "豆瓣", "蚝油", "淀粉",
+    "花椒", "胡椒", "鸡精", "味精", "香油", "麻油", "辣椒油", "葱", "姜", "蒜",
+    "八角", "桂皮", "香叶", "干辣椒", "食用油", "植物油", "黄酒", "白酒", "十三香",
+)
+
+
+def _parse_amount_parts(amount_text: str) -> tuple[Decimal | None, str | None]:
+    m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*([^\d\s（）()]+)?", amount_text or "")
+    if not m:
+        return None, None
+    try:
+        qty = Decimal(m.group(1))
+    except Exception:
+        qty = None
+    unit = (m.group(2) or "").strip() or None
+    return qty, unit
+
+
+def _split_ingredient_entry(raw: Any) -> tuple[str, str, str]:
+    """Return (name, amount_text, section) cleanly without duplicating amount into name."""
+    if isinstance(raw, dict):
+        name = str(raw.get("name") or "").strip()
+        amount = str(raw.get("amount") or "").strip()
+    else:
+        text = str(raw or "").strip()
+        m = re.match(
+            r"^(.+?)\s+(\d+(?:\.\d+)?\s*\S*|适量|少许|若干|半个|半根|半颗|一小把|一大把|一撮)$",
+            text,
+        )
+        if m:
+            name, amount = m.group(1).strip(), m.group(2).strip()
+        else:
+            name, amount = text, ""
+    section = "seasoning" if any(k in name for k in SEASONING_KEYWORDS) else "main"
+    return name, amount, section
 def _parse_iso_minutes(value: Any) -> int:
     text = str(value or "")
     hours = re.search(r"(\d+)H", text)
@@ -326,9 +362,11 @@ class CrawlerService:
             return {"status": "skipped", "reason": "no_recipe_data", "url": url}
 
         name = str(schema.get("name") or "").strip()
-        ingredients = [str(x).strip() for x in (schema.get("recipeIngredient") or []) if str(x).strip()]
+        raw_ingredients = [x for x in (schema.get("recipeIngredient") or []) if x]
+        parsed_ingredients = [_split_ingredient_entry(x) for x in raw_ingredients]
+        parsed_ingredients = [x for x in parsed_ingredients if x[0]]
         steps_with_imgs = _parse_instructions_with_images(schema.get("recipeInstructions"), final_url)
-        if not name or len(ingredients) < 2 or len(steps_with_imgs) < 2:
+        if not name or len(parsed_ingredients) < 2 or len(steps_with_imgs) < 2:
             return {"status": "skipped", "reason": "incomplete_recipe_fields", "url": url}
 
         source = await self._ensure_source(domain, f"{parsed.scheme}://{domain}")
@@ -347,7 +385,7 @@ class CrawlerService:
         await self.db.flush()
 
         fp = hashlib.sha256(
-            f"{name.lower()}::{'|'.join(sorted(ingredients))}".encode()
+            f"{name.lower()}::{'|'.join(sorted(x[0] for x in parsed_ingredients))}".encode()
         ).hexdigest()
         existing = (
             await self.db.execute(
@@ -408,25 +446,33 @@ class CrawlerService:
         self.db.add(recipe)
         await self.db.flush()
 
-        for pos, raw_ing in enumerate(ingredients, start=1):
+        section_pos = {"main": 0, "seasoning": 0}
+        for ing_name, ing_amt, section in parsed_ingredients:
+            section_pos[section] += 1
             ing_obj = (
                 await self.db.execute(
-                    select(Ingredient).where(Ingredient.canonical_name == raw_ing[:100])
+                    select(Ingredient).where(Ingredient.canonical_name == ing_name[:100])
                 )
             ).scalar_one_or_none()
             if ing_obj is None:
-                ing_obj = Ingredient(canonical_name=raw_ing[:100], category="主料")
+                ing_obj = Ingredient(
+                    canonical_name=ing_name[:100],
+                    category="调味" if section == "seasoning" else "主料",
+                )
                 self.db.add(ing_obj)
                 await self.db.flush()
+            qty, unit = _parse_amount_parts(ing_amt)
             self.db.add(
                 RecipeIngredient(
                     recipe_id=recipe.id,
                     ingredient_id=ing_obj.id,
-                    section="main",
-                    raw_name=raw_ing[:120],
-                    normalized_name=raw_ing[:120].lower(),
-                    amount_text="",
-                    position=pos,
+                    section=section,
+                    raw_name=ing_name[:120],
+                    normalized_name=ing_name[:120].lower(),
+                    amount_text=ing_amt[:80],
+                    quantity=qty,
+                    unit=unit,
+                    position=section_pos[section],
                 )
             )
 
