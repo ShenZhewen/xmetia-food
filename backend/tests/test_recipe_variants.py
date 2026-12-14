@@ -162,6 +162,31 @@ class RecipeVariantTests(unittest.TestCase):
         self.assertEqual(recipe["location"]["latitude"], 35.0)
         self.assertNotIn("location", canonical)
 
+    def test_postgres_row_keeps_international_dish_country(self) -> None:
+        recipe = canonical_row_to_recipe(
+            {
+                "canonical": {
+                    "id": "japanese-curry",
+                    "name": "日式咖喱",
+                    "ingredients": [],
+                    "steps": [],
+                },
+                "dish_id": "japanese-curry",
+                "published_rank": 1,
+                "review_score": 90,
+                "dish_name": "日式咖喱",
+                "country": "日本",
+                "province": "东京都",
+                "city": "东京",
+                "latitude": 35.6762,
+                "longitude": 139.6503,
+                "geo_precision": "city",
+                "geo_note": "按日式家常咖喱归档。",
+            }
+        )
+
+        self.assertEqual(recipe["location"]["country"], "日本")
+
 
 if __name__ == "__main__":
     unittest.main()

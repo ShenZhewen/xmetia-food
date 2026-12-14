@@ -13,6 +13,12 @@
     south: 17,
     north: 54,
   };
+  const WORLD_BOUNDS = {
+    west: -180,
+    east: 180,
+    south: -60,
+    north: 85,
+  };
   const MAP_PADDING = { left: 48, right: 48, top: 42, bottom: 42 };
 
   const PRECISION_LABELS = {
@@ -26,45 +32,138 @@
     return PRECISION_LABELS[precision] || PRECISION_LABELS.pending;
   }
 
-  function hasValidLocation(location) {
+  function resolveView(view) {
+    return view === "world" ? "world" : "china";
+  }
+
+  function boundsForView(view) {
+    return resolveView(view) === "world" ? WORLD_BOUNDS : CHINA_BOUNDS;
+  }
+
+  function isInsideBounds(latitude, longitude, bounds) {
+    return (
+      latitude >= bounds.south &&
+      latitude <= bounds.north &&
+      longitude >= bounds.west &&
+      longitude <= bounds.east
+    );
+  }
+
+  function hasValidLocation(location, options = {}) {
     if (!location || location.precision === "pending") return false;
     const latitude = Number(location.latitude);
     const longitude = Number(location.longitude);
     return (
       Number.isFinite(latitude) &&
       Number.isFinite(longitude) &&
-      latitude >= CHINA_BOUNDS.south &&
-      latitude <= CHINA_BOUNDS.north &&
-      longitude >= CHINA_BOUNDS.west &&
-      longitude <= CHINA_BOUNDS.east
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180 &&
+      isInsideBounds(
+        latitude,
+        longitude,
+        boundsForView(options.view || "china"),
+      )
     );
   }
 
-  function projectCoordinates(latitude, longitude) {
+  function projectCoordinatesUnclamped(latitude, longitude, options = {}) {
+    const bounds = boundsForView(options.view || "china");
     const width = MAP_VIEWBOX.width - MAP_PADDING.left - MAP_PADDING.right;
     const height = MAP_VIEWBOX.height - MAP_PADDING.top - MAP_PADDING.bottom;
     const normalizedX =
-      (Number(longitude) - CHINA_BOUNDS.west) /
-      (CHINA_BOUNDS.east - CHINA_BOUNDS.west);
+      (Number(longitude) - bounds.west) / (bounds.east - bounds.west);
     const normalizedY =
-      (CHINA_BOUNDS.north - Number(latitude)) /
-      (CHINA_BOUNDS.north - CHINA_BOUNDS.south);
+      (bounds.north - Number(latitude)) / (bounds.north - bounds.south);
     return {
-      x: MAP_PADDING.left + Math.min(1, Math.max(0, normalizedX)) * width,
-      y: MAP_PADDING.top + Math.min(1, Math.max(0, normalizedY)) * height,
+      x: MAP_PADDING.left + normalizedX * width,
+      y: MAP_PADDING.top + normalizedY * height,
     };
   }
 
-  function groupRecipesForMap(recipes) {
+  function projectCoordinates(latitude, longitude, options = {}) {
+    const point = projectCoordinatesUnclamped(latitude, longitude, options);
+    return {
+      x: Math.min(
+        MAP_VIEWBOX.width - MAP_PADDING.right,
+        Math.max(MAP_PADDING.left, point.x),
+      ),
+      y: Math.min(
+        MAP_VIEWBOX.height - MAP_PADDING.bottom,
+        Math.max(MAP_PADDING.top, point.y),
+      ),
+    };
+  }
+
+  function svgNumber(value) {
+    return Number(Number(value).toFixed(2)).toString();
+  }
+
+  function ringToPath(ring, view) {
+    const segments = [[]];
+    let previousLongitude = null;
+    for (const coordinate of ring || []) {
+      const longitude = Number(coordinate?.[0]);
+      const latitude = Number(coordinate?.[1]);
+      if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) continue;
+      if (
+        previousLongitude !== null &&
+        Math.abs(longitude - previousLongitude) > 180
+      ) {
+        segments.push([]);
+      }
+      segments[segments.length - 1].push(
+        projectCoordinatesUnclamped(latitude, longitude, { view }),
+      );
+      previousLongitude = longitude;
+    }
+
+    return segments
+      .filter((segment) => segment.length >= 3)
+      .map((segment) => {
+        const commands = segment.map(
+          (point, index) =>
+            `${index === 0 ? "M" : "L"}${svgNumber(point.x)} ${svgNumber(point.y)}`,
+        );
+        return `${commands.join(" ")}Z`;
+      })
+      .join(" ");
+  }
+
+  function geometryToPath(geometry, options = {}) {
+    const view = resolveView(options.view || "world");
+    if (!geometry) return "";
+    if (geometry.type === "Polygon") {
+      return (geometry.coordinates || [])
+        .map((ring) => ringToPath(ring, view))
+        .filter(Boolean)
+        .join(" ");
+    }
+    if (geometry.type === "MultiPolygon") {
+      return (geometry.coordinates || [])
+        .flatMap((polygon) => polygon)
+        .map((ring) => ringToPath(ring, view))
+        .filter(Boolean)
+        .join(" ");
+    }
+    return "";
+  }
+
+  function groupRecipesForMap(recipes, options = {}) {
+    const view = resolveView(options.view || "china");
     const groups = new Map();
     for (const recipe of recipes || []) {
       const location = recipe.location;
-      if (!hasValidLocation(location)) continue;
+      if (!hasValidLocation(location, { view })) continue;
       const latitude = Number(location.latitude);
       const longitude = Number(location.longitude);
+      const isChina = isInsideBounds(latitude, longitude, CHINA_BOUNDS);
+      const country = location.country || (isChina ? "中国" : "");
       const province = location.province || "中国";
       const city = location.city || province;
       const key = [
+        country,
         latitude.toFixed(2),
         longitude.toFixed(2),
         province,
@@ -72,12 +171,22 @@
         location.precision,
       ].join("|");
       if (!groups.has(key)) {
+        const localLabel =
+          location.precision === "national" ? "全国流传" : city || province;
+        const label =
+          view === "world"
+            ? [country, localLabel]
+                .filter(
+                  (value, index, values) =>
+                    value && values.indexOf(value) === index,
+                )
+                .join(" · ")
+            : localLabel;
         groups.set(key, {
           key,
-          label:
-            location.precision === "national"
-              ? "全国流传"
-              : city || province,
+          label,
+          country,
+          countryCode: location.country_code || "",
           province,
           city,
           precision: location.precision,
@@ -103,7 +212,9 @@
 
     markers.forEach((marker, index) => {
       marker.id = `marker-${index + 1}`;
-      const point = projectCoordinates(marker.latitude, marker.longitude);
+      const point = projectCoordinates(marker.latitude, marker.longitude, {
+        view,
+      });
       marker.x = point.x;
       marker.y = point.y;
       marker.recipes.sort(
@@ -119,6 +230,8 @@
   return {
     CHINA_BOUNDS,
     MAP_VIEWBOX,
+    WORLD_BOUNDS,
+    geometryToPath,
     groupRecipesForMap,
     hasValidLocation,
     precisionLabel,
