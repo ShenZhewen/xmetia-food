@@ -108,3 +108,92 @@ class ChatStore:
                 }
             )
         return messages
+
+
+class PostgresChatStore:
+    def __init__(self, database) -> None:
+        self.database = database
+
+    def record_exchange(
+        self,
+        session_id: str,
+        user_message: str,
+        response: dict[str, Any],
+    ) -> None:
+        try:
+            from psycopg2.extras import Json
+        except ImportError as error:
+            raise RuntimeError("PostgreSQL 驱动未安装") from error
+
+        recipe = response.get("recipe")
+        with self.database.connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO chat_sessions (session_id)
+                    VALUES (%s)
+                    ON CONFLICT (session_id)
+                    DO UPDATE SET last_seen_at = NOW()
+                    """,
+                    (session_id,),
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO chat_messages
+                        (session_id, role, content, mode, recipe_id, recipe_json)
+                    VALUES (%s, 'user', %s, NULL, NULL, NULL)
+                    """,
+                    (session_id, user_message),
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO chat_messages
+                        (session_id, role, content, mode, recipe_id, recipe_json)
+                    VALUES (%s, 'assistant', %s, %s, %s, %s)
+                    """,
+                    (
+                        session_id,
+                        response.get("reply", ""),
+                        response.get("mode"),
+                        recipe.get("id") if recipe else None,
+                        Json(recipe) if recipe else None,
+                    ),
+                )
+
+    def history(self, session_id: str, limit: int = 40) -> list[dict[str, Any]]:
+        safe_limit = max(1, min(100, limit))
+        with self.database.connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, role, content, mode, recipe_json, created_at
+                    FROM (
+                        SELECT id, role, content, mode, recipe_json, created_at
+                        FROM chat_messages
+                        WHERE session_id = %s
+                        ORDER BY id DESC
+                        LIMIT %s
+                    ) recent
+                    ORDER BY id
+                    """,
+                    (session_id, safe_limit),
+                )
+                rows = cursor.fetchall()
+
+        return [
+            {
+                "id": row["id"],
+                "role": row["role"],
+                "content": row["content"],
+                "mode": row["mode"],
+                "recipe": row["recipe_json"],
+                "created_at": row["created_at"].isoformat(timespec="seconds"),
+            }
+            for row in rows
+        ]
+
+
+def create_chat_store(database_path: Path, database=None):
+    if database is not None:
+        return PostgresChatStore(database)
+    return ChatStore(database_path)

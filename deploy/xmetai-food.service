@@ -1,6 +1,7 @@
 [Unit]
 Description=XMetai Food recipe API
-After=network.target
+After=network.target postgresql.service redis-server.service
+Wants=postgresql.service redis-server.service
 
 [Service]
 Type=simple
@@ -8,7 +9,8 @@ User=xmetai
 Group=xmetai
 WorkingDirectory=/opt/xmetai-food
 EnvironmentFile=/etc/xmetai-food.env
-ExecStart=/usr/bin/python3 backend/server.py --host 127.0.0.1 --port 8000
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 backend/server.py --host 127.0.0.1 --port 8010
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

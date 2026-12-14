@@ -2,21 +2,25 @@ from __future__ import annotations
 
 import argparse
 import json
-import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from ai_client import DeepSeekClient
-from chat_store import ChatStore
+from chat_store import create_chat_store
 from chat_engine import ChatEngine
-from recipe_store import RecipeStore
+from config import Settings
+from store_factory import build_recipe_store
 
 
 BASE_DIR = Path(__file__).resolve().parent
-store = RecipeStore(BASE_DIR / "data" / "recipes.json")
+settings = Settings.from_env()
+store, database, redis_service, service_health = build_recipe_store(
+    BASE_DIR / "data" / "recipes.json",
+    settings,
+)
 engine = ChatEngine(store)
-chat_store = ChatStore(BASE_DIR / "data" / "xmetai_food.db")
+chat_store = create_chat_store(BASE_DIR / "data" / "xmetai_food.db", database)
 ai_client = DeepSeekClient()
 
 
@@ -55,12 +59,16 @@ class ApiHandler(BaseHTTPRequestHandler):
             self._send_json(
                 {
                     "status": "ok",
+                    "service": "xmetai-food",
+                    "version": "0.3",
                     "ai": {
                         "provider": "deepseek",
                         "configured": ai_client.configured,
                         "model": ai_client.model,
                     },
-                    "database": "sqlite",
+                    "database": service_health["database"],
+                    "redis": service_health["redis"],
+                    "recipe_count": len(store.all()),
                 }
             )
             return
@@ -134,7 +142,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             try:
                 chat_store.record_exchange(session_id, message, response)
                 response["persisted"] = True
-            except sqlite3.Error as error:
+            except Exception as error:
                 print(f"[db] Failed to persist chat: {error}")
                 response["persisted"] = False
             self._send_json(response)

@@ -12,6 +12,14 @@ class RecipeStore:
         self.recipes: list[dict[str, Any]] = payload["recipes"]
         self._by_id = {recipe["id"]: recipe for recipe in self.recipes}
 
+    @classmethod
+    def from_recipes(cls, recipes: list[dict[str, Any]]) -> "RecipeStore":
+        store = cls.__new__(cls)
+        store.data_path = None
+        store.recipes = list(recipes)
+        store._by_id = {recipe["id"]: recipe for recipe in store.recipes}
+        return store
+
     def all(self) -> list[dict[str, Any]]:
         return list(self.recipes)
 

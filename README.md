@@ -15,9 +15,10 @@
 ## 技术结构
 
 - `frontend/`：原生 HTML、CSS、JavaScript 单页应用，无前端构建步骤
-- `backend/`：Python 标准库 HTTP API，无第三方 Python 依赖
+- `backend/`：Python HTTP API、PostgreSQL 仓储层和菜谱采集/清洗任务
 - `backend/data/recipes.json`：人工整理、可版本审查的结构化菜谱
-- `backend/data/xmetai_food.db`：运行时自动创建的 SQLite 数据库
+- `db/schema.sql`：PostgreSQL 主库表结构
+- Redis：采集队列、跨进程限速、去重和短期菜谱快照缓存
 - `backend/tests/`：后端单元测试
 
 ## 本地启动
@@ -39,21 +40,64 @@ python -m http.server 5173 --directory frontend
 
 不设置 `DEEPSEEK_API_KEY` 也可以运行，聊天会自动使用本地菜谱引擎。可选环境变量见 `.env.example`。
 
-## 数据库选择
+## 数据架构
 
-当前单服务器 MVP 使用 SQLite，原因是：
+生产环境使用 PostgreSQL 作为唯一事实源，Redis 只承担可重建的协调与缓存职责：
 
-- 不需要单独安装和维护数据库服务
-- Python 标准库直接支持
-- 对聊天历史、会话和单机并发已经足够
-- 数据文件便于备份和迁移
+- `recipe_sources`：来源站点、robots、抓取间隔和许可策略
+- `crawl_jobs` / `crawl_documents`：待抓 URL、重试状态、原始页面哈希和审计快照
+- `recipes`：可对外读取的规范化菜谱 JSON 读模型
+- `recipe_ingredients` / `recipe_steps`：可搜索、可分析的成分和步骤明细
+- `ingredients`：食材标准名、分类和别名
+- `recipe_source_links` / `recipe_revisions`：来源归属与每次转换版本
+- `chat_sessions` / `chat_messages`：聊天持久化
 
-菜谱正文暂时保留在 `recipes.json`，方便 Git 审查、人工校对和批量导入。出现以下需求时再升级到 PostgreSQL：
+Redis 使用带 `xmetai:food` 前缀的独立键，不会影响同一台服务器上的其他业务。Redis 丢数据不会丢失菜谱，采集任务可以重新建立。
 
-- 用户账号和权限
-- 多人并行编辑菜谱
-- 多实例部署
-- 收藏、评分、搜索分析和运营后台
+采集流程是：读取站点 sitemap 或受控种子 URL → 检查 `robots.txt` → 限速抓取 → 解析 Schema.org `Recipe` JSON-LD 与页面步骤 → 标准化食材名/数量/单位 → 拆分主料和调味料 → 估算时间与难度 → 质量评分、重复检测 → 写入 PostgreSQL。原始页面和来源 URL 会保留用于审计，页面图片默认不转存。
+
+## 初始化 PostgreSQL 与 Redis
+
+Ubuntu/Debian 服务器可安装：
+
+```bash
+sudo apt-get install postgresql redis-server python3-psycopg2 python3-redis
+```
+
+将数据库密码和连接串放到 `/etc/xmetai-food.env`，不要写入 Git。初始化表并导入现有 20 道精选菜谱：
+
+```bash
+set -a
+. /etc/xmetai-food.env
+set +a
+/usr/bin/python3 backend/init_database.py
+```
+
+健康检查会返回 PostgreSQL 与 Redis 的实际连接状态：
+
+```bash
+curl http://127.0.0.1:8010/api/health
+```
+
+## 采集与清洗
+
+先查看 sitemap 能发现多少菜谱 URL：
+
+```bash
+/usr/bin/python3 backend/collect_recipes.py --limit 30 --dry-run
+```
+
+小批量写入 30 道菜谱：
+
+```bash
+/usr/bin/python3 backend/collect_recipes.py \
+  --source douguo \
+  --limit 30 \
+  --max-attempts 180 \
+  --min-quality 70
+```
+
+采集器会使用 Redis 队列和限速键；任务也会记录在 PostgreSQL。来源站点明确禁止抓取、返回验证码或 `robots.txt` 不允许的页面时会跳过，不做验证码绕过。自动导入只用于事实整理，页面中的原创表述、图片和完整教程仍归原作者，发布前应复核许可与署名。
 
 ## API
 
@@ -73,7 +117,7 @@ python -m http.server 5173 --directory frontend
 }
 ```
 
-DeepSeek 负责把本地检索得到的结构化菜谱整理成自然回复；模型不可用时会自动回退到本地引擎，不影响基本使用。
+DeepSeek 负责把 PostgreSQL 中检索得到的结构化菜谱整理成自然回复；模型不可用时会自动回退到本地引擎，不影响基本使用。
 
 ## 测试
 
@@ -104,6 +148,8 @@ node --check frontend\app.js
 DEEPSEEK_API_KEY=你的 API Key
 DEEPSEEK_MODEL=deepseek-chat
 DEEPSEEK_BASE_URL=https://api.deepseek.com
+DATABASE_URL=postgresql://xmetai_food:数据库密码@127.0.0.1:5432/xmetai_food
+REDIS_URL=redis://127.0.0.1:6379/0
 ```
 
 公开上线前应补充登录、限流、HTTPS、请求审计和密钥轮换。DeepSeek Key 只能存在于后端环境变量中，不能写入前端或提交到 Git。

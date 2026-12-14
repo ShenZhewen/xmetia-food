@@ -1,0 +1,236 @@
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS recipe_sources (
+    id BIGSERIAL PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    base_url TEXT NOT NULL,
+    domain TEXT NOT NULL UNIQUE,
+    robots_url TEXT,
+    sitemap_url TEXT,
+    crawl_delay_seconds NUMERIC(6, 2) NOT NULL DEFAULT 1.0
+        CHECK (crawl_delay_seconds >= 0),
+    license_policy TEXT NOT NULL DEFAULT 'reference-only',
+    terms_url TEXT,
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    last_crawled_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS crawl_jobs (
+    id BIGSERIAL PRIMARY KEY,
+    source_id BIGINT NOT NULL REFERENCES recipe_sources(id),
+    url TEXT NOT NULL,
+    job_type TEXT NOT NULL DEFAULT 'recipe'
+        CHECK (job_type IN ('recipe', 'category', 'sitemap')),
+    status TEXT NOT NULL DEFAULT 'queued'
+        CHECK (status IN ('queued', 'running', 'succeeded', 'failed', 'skipped')),
+    priority SMALLINT NOT NULL DEFAULT 0,
+    attempts SMALLINT NOT NULL DEFAULT 0,
+    not_before TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    locked_by TEXT,
+    locked_at TIMESTAMPTZ,
+    http_status INTEGER,
+    error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (source_id, url)
+);
+
+CREATE INDEX IF NOT EXISTS idx_crawl_jobs_queue
+    ON crawl_jobs (status, not_before, priority DESC, id);
+CREATE INDEX IF NOT EXISTS idx_crawl_jobs_source
+    ON crawl_jobs (source_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS crawl_documents (
+    id BIGSERIAL PRIMARY KEY,
+    source_id BIGINT NOT NULL REFERENCES recipe_sources(id),
+    job_id BIGINT REFERENCES crawl_jobs(id),
+    url TEXT NOT NULL,
+    final_url TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    http_status INTEGER NOT NULL,
+    content_type TEXT,
+    etag TEXT,
+    last_modified TEXT,
+    raw_html TEXT,
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (url, content_hash)
+);
+
+CREATE INDEX IF NOT EXISTS idx_crawl_documents_source
+    ON crawl_documents (source_id, fetched_at DESC);
+
+CREATE TABLE IF NOT EXISTS ingredients (
+    id BIGSERIAL PRIMARY KEY,
+    canonical_name TEXT NOT NULL UNIQUE,
+    category TEXT NOT NULL DEFAULT '其他',
+    aliases TEXT[] NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_ingredients_aliases
+    ON ingredients USING GIN (aliases);
+
+CREATE TABLE IF NOT EXISTS recipes (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    cuisine TEXT NOT NULL DEFAULT '家常菜',
+    difficulty TEXT NOT NULL DEFAULT '简单'
+        CHECK (difficulty IN ('简单', '中等', '进阶')),
+    time_minutes SMALLINT NOT NULL DEFAULT 30 CHECK (time_minutes > 0),
+    servings SMALLINT NOT NULL DEFAULT 2 CHECK (servings > 0),
+    icon TEXT NOT NULL DEFAULT '🍲',
+    tags TEXT[] NOT NULL DEFAULT '{}',
+    aliases TEXT[] NOT NULL DEFAULT '{}',
+    tips JSONB NOT NULL DEFAULT '[]'::jsonb,
+    canonical JSONB NOT NULL,
+    content_fingerprint TEXT NOT NULL,
+    quality_score NUMERIC(5, 2) NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft', 'reviewed', 'published', 'archived')),
+    source_code TEXT,
+    reference_url TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_recipes_fingerprint
+    ON recipes (content_fingerprint)
+    WHERE status <> 'archived';
+CREATE INDEX IF NOT EXISTS idx_recipes_published
+    ON recipes (status, cuisine, time_minutes);
+CREATE INDEX IF NOT EXISTS idx_recipes_tags
+    ON recipes USING GIN (tags);
+CREATE INDEX IF NOT EXISTS idx_recipes_aliases
+    ON recipes USING GIN (aliases);
+CREATE INDEX IF NOT EXISTS idx_recipes_canonical
+    ON recipes USING GIN (canonical jsonb_path_ops);
+
+CREATE TABLE IF NOT EXISTS recipe_ingredients (
+    id BIGSERIAL PRIMARY KEY,
+    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    ingredient_id BIGINT REFERENCES ingredients(id),
+    section TEXT NOT NULL DEFAULT 'main'
+        CHECK (section IN ('main', 'seasoning')),
+    raw_name TEXT NOT NULL,
+    normalized_name TEXT NOT NULL,
+    amount_text TEXT NOT NULL DEFAULT '',
+    quantity NUMERIC(12, 3),
+    unit TEXT,
+    note TEXT,
+    position SMALLINT NOT NULL,
+    UNIQUE (recipe_id, section, position)
+);
+
+CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_recipe
+    ON recipe_ingredients (recipe_id, section, position);
+CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_ingredient
+    ON recipe_ingredients (ingredient_id);
+
+CREATE TABLE IF NOT EXISTS recipe_steps (
+    id BIGSERIAL PRIMARY KEY,
+    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    position SMALLINT NOT NULL,
+    instruction TEXT NOT NULL,
+    duration_seconds INTEGER,
+    temperature_c NUMERIC(6, 2),
+    safety_note TEXT,
+    UNIQUE (recipe_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS recipe_tags (
+    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    tag TEXT NOT NULL,
+    PRIMARY KEY (recipe_id, tag)
+);
+
+CREATE INDEX IF NOT EXISTS idx_recipe_tags_tag
+    ON recipe_tags (tag);
+
+CREATE TABLE IF NOT EXISTS recipe_aliases (
+    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    alias TEXT NOT NULL,
+    PRIMARY KEY (recipe_id, alias)
+);
+
+CREATE TABLE IF NOT EXISTS recipe_source_links (
+    id BIGSERIAL PRIMARY KEY,
+    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    source_id BIGINT NOT NULL REFERENCES recipe_sources(id),
+    document_id BIGINT REFERENCES crawl_documents(id),
+    source_url TEXT NOT NULL,
+    attribution TEXT,
+    license_note TEXT,
+    retrieved_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (recipe_id, source_id, source_url)
+);
+
+CREATE TABLE IF NOT EXISTS recipe_revisions (
+    id BIGSERIAL PRIMARY KEY,
+    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    revision_no INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    change_reason TEXT,
+    created_by TEXT NOT NULL DEFAULT 'crawler',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (recipe_id, revision_no)
+);
+
+CREATE TABLE IF NOT EXISTS chat_sessions (
+    session_id TEXT PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id BIGSERIAL PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES chat_sessions(session_id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+    content TEXT NOT NULL,
+    mode TEXT,
+    recipe_id TEXT REFERENCES recipes(id) ON DELETE SET NULL,
+    recipe_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_session
+    ON chat_messages (session_id, id);
+
+INSERT INTO recipe_sources (
+    code,
+    name,
+    base_url,
+    domain,
+    robots_url,
+    sitemap_url,
+    crawl_delay_seconds,
+    license_policy,
+    terms_url,
+    enabled
+) VALUES (
+    'douguo',
+    '豆果美食',
+    'https://www.douguo.com',
+    'www.douguo.com',
+    'https://www.douguo.com/robots.txt',
+    'https://www.douguo.com/sitemap.xml',
+    1.0,
+    'reference-only',
+    'https://www.douguo.com',
+    TRUE
+) ON CONFLICT (code) DO UPDATE SET
+    name = EXCLUDED.name,
+    base_url = EXCLUDED.base_url,
+    domain = EXCLUDED.domain,
+    robots_url = EXCLUDED.robots_url,
+    sitemap_url = EXCLUDED.sitemap_url,
+    crawl_delay_seconds = EXCLUDED.crawl_delay_seconds,
+    license_policy = EXCLUDED.license_policy,
+    updated_at = NOW();
+
+COMMIT;
