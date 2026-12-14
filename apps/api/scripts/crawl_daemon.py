@@ -5,6 +5,7 @@ Managed by systemd (`xmetai-food-v2-crawler.service`). Handles SIGTERM/SIGINT cl
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import signal
 import uuid
@@ -92,10 +93,8 @@ async def run_forever() -> None:
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
-        try:
+        with contextlib.suppress(NotImplementedError):
             loop.add_signal_handler(sig, stop_event.set)
-        except NotImplementedError:
-            pass
 
     qa_sem = asyncio.Semaphore(4)
     qa_tasks: set[asyncio.Task] = set()
@@ -125,10 +124,8 @@ async def run_forever() -> None:
             except Exception as exc:
                 logger.exception("Crawl round error: %s", exc)
 
-            try:
+            with contextlib.suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(stop_event.wait(), timeout=2.5)
-            except asyncio.TimeoutError:
-                pass
     finally:
         if qa_tasks:
             logger.info("Draining %d in-flight QA tasks before exit...", len(qa_tasks))

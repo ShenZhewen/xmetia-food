@@ -13,6 +13,7 @@ const HEAT_BADGE: Record<string, { label: string; style: string }> = {
 
 function formatSourceLabel(sourceCode: string | null, referenceUrl: string | null): string {
   const code = (sourceCode || "").toLowerCase();
+  if (code.includes("howtocook")) return "HowToCook 开源菜谱 (Unlicense)";
   if (code.includes("douguo")) return "豆果美食";
   if (code.includes("thewoksoflife")) return "The Woks of Life";
   if (code.includes("omnivorescookbook")) return "Omnivore's Cookbook";

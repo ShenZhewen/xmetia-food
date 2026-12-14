@@ -200,3 +200,29 @@ async def test_expired_domestic_tunnel_auto_fails_over_to_direct_and_mihomo() ->
 
     # Overseas always uses permanent Mihomo proxy
     assert await crawler._get_proxy_candidates("thewoksoflife.com") == ["http://127.0.0.1:7890"]
+
+
+def test_parse_howtocook_markdown_extracts_ingredients_steps_and_cover() -> None:
+    from scripts.import_howtocook import parse_howtocook_markdown
+
+    sample = """# 可乐鸡翅的做法
+
+一道香甜软嫩的家常硬菜。
+![成品](./cola-wings.jpg)
+
+## 必备原料和工具
+- 鸡翅中 500g
+- 可乐 330ml
+- 生抽 15ml
+- 姜 10g
+
+## 操作
+1. 鸡翅正反面划 2 刀，冷水下锅焯水 3 分钟。
+2. 热锅煎至两面金黄，倒入 330ml 可乐与 15ml 生抽中小火焖 15 分钟。
+"""
+    parsed = parse_howtocook_markdown(sample, "meat_dish")
+    assert parsed is not None
+    assert parsed["name"] == "可乐鸡翅"
+    assert parsed["cover_rel"] == "./cola-wings.jpg"
+    assert len(parsed["raw_ingredients"]) == 4
+    assert len(parsed["steps"]) == 2
