@@ -219,7 +219,7 @@ INSERT INTO recipe_sources (
     'www.douguo.com',
     'https://www.douguo.com/robots.txt',
     'https://www.douguo.com/sitemap.xml',
-    1.0,
+    4.0,
     'reference-only',
     'https://www.douguo.com',
     TRUE
@@ -229,7 +229,7 @@ INSERT INTO recipe_sources (
     domain = EXCLUDED.domain,
     robots_url = EXCLUDED.robots_url,
     sitemap_url = EXCLUDED.sitemap_url,
-    crawl_delay_seconds = EXCLUDED.crawl_delay_seconds,
+    crawl_delay_seconds = GREATEST(recipe_sources.crawl_delay_seconds, EXCLUDED.crawl_delay_seconds),
     license_policy = EXCLUDED.license_policy,
     updated_at = NOW();
 

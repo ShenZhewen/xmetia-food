@@ -364,4 +364,10 @@ class RecipeCrawler:
             }
         except Exception as error:
             self.writer.set_job_state(job_id, "failed", error=str(error)[:1000])
+            if isinstance(error, urllib.error.HTTPError) and error.code in {403, 429}:
+                return {
+                    "status": "throttled",
+                    "url": url,
+                    "reason": f"HTTP {error.code}; 已停止本轮以避免继续访问",
+                }
             return {"status": "failed", "url": url, "reason": str(error)}

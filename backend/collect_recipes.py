@@ -84,6 +84,17 @@ def main() -> None:
         else:
             failures += 1
         print(json.dumps(result, ensure_ascii=False), flush=True)
+        if result["status"] == "throttled":
+            print(
+                json.dumps(
+                    {
+                        "circuit_breaker": "stopped",
+                        "message": "来源暂时限流，待恢复后降低并发并重新运行",
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            break
 
     summary = {
         "inserted": successes,

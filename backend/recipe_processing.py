@@ -301,32 +301,59 @@ def content_fingerprint(name: str, main_ingredients: list[dict[str, Any]]) -> st
 
 
 def quality_score(recipe: dict[str, Any]) -> tuple[float, list[str]]:
-    score = 40.0
+    score = 25.0
     issues: list[str] = []
     ingredients = recipe.get("ingredients", [])
     seasonings = recipe.get("seasonings", [])
     steps = recipe.get("steps", [])
 
-    if len(ingredients) >= 2:
+    if len(ingredients) >= 3:
+        score += 15
+    elif len(ingredients) == 2:
         score += 10
     else:
         issues.append("主食材不足")
-    if len(ingredients) + len(seasonings) >= 4:
+    if len(ingredients) + len(seasonings) >= 5:
         score += 10
+    elif len(ingredients) + len(seasonings) >= 4:
+        score += 5
     else:
         issues.append("配料信息偏少")
-    if steps and all(len(step) >= 4 for step in steps):
-        score += 20
+    all_items = [*ingredients, *seasonings]
+    complete_amounts = sum(
+        1
+        for item in all_items
+        if item.get("amount")
+        and item["amount"] not in {"适量", "少许", "若干", "按口味", "按需"}
+    )
+    amount_ratio = complete_amounts / len(all_items) if all_items else 0
+    if amount_ratio >= 0.7:
+        score += 15
+    elif amount_ratio >= 0.4:
+        score += 10
+    elif amount_ratio > 0:
+        score += 5
+    else:
+        issues.append("用量信息不完整")
+
+    if steps and min(len(step) for step in steps) >= 8:
+        score += 15
+    elif steps and all(len(step) >= 4 for step in steps):
+        score += 10
     else:
         issues.append("步骤过短或缺失")
-    if len(steps) >= 3:
-        score += 8
+    if len(steps) >= 4:
+        score += 10
+    elif len(steps) >= 3:
+        score += 7
+    elif len(steps) == 2:
+        score += 5
     if len(recipe.get("name", "")) >= 2:
-        score += 4
+        score += 5
     if recipe.get("reference_url"):
         score += 5
     if recipe.get("summary"):
-        score += 3
+        score += 5
     return min(score, 100.0), issues
 
 
