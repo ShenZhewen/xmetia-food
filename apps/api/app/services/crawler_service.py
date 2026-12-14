@@ -29,6 +29,7 @@ from app.services.ingredient_catalog import (
     COMPOUND_INGREDIENT_SPLITS,
     find_missing_step_seasonings,
     lookup_ingredient_spec,
+    strip_ingredient_modifiers,
 )
 from app.services.media_service import MediaService
 
@@ -474,8 +475,9 @@ class CrawlerService:
         section_pos = {"main": 0, "seasoning": 0}
         for ing_name, ing_amt, section in parsed_ingredients:
             section_pos[section] += 1
-            spec = lookup_ingredient_spec(ing_name)
-            canon_name = spec.canonical_name if spec else ing_name[:100]
+            clean_ing, modifier = strip_ingredient_modifiers(ing_name)
+            spec = lookup_ingredient_spec(clean_ing)
+            canon_name = spec.canonical_name if spec else clean_ing[:100]
             ing_obj = (
                 await self.db.execute(
                     select(Ingredient).where(Ingredient.canonical_name == canon_name)
@@ -485,17 +487,19 @@ class CrawlerService:
                 ing_obj = Ingredient(
                     canonical_name=canon_name,
                     category=(spec.category if spec else ("调味" if section == "seasoning" else "主料")),
+                    nutrition_per_100g={"review_status": "pending"},
                 )
                 self.db.add(ing_obj)
                 await self.db.flush()
             qty, unit = _parse_amount_parts(ing_amt)
-            ref_note = spec.reference_guide if (spec and not qty) else None
+            note_parts = [p for p in (modifier, spec.reference_guide if (spec and not qty) else None) if p]
+            ref_note = " · ".join(note_parts) if note_parts else None
             self.db.add(
                 RecipeIngredient(
                     recipe_id=recipe.id,
                     ingredient_id=ing_obj.id,
                     section=section,
-                    raw_name=ing_name[:120],
+                    raw_name=canon_name[:120],
                     normalized_name=canon_name.lower(),
                     amount_text=ing_amt[:80],
                     quantity=qty,

@@ -48,6 +48,38 @@ function formatDuration(seconds: number | null): string | null {
   return `约 ${mins} 分钟`;
 }
 
+const COUNTABLE_UNITS = new Set(["个", "根", "颗", "瓣", "片", "块", "只", "条", "朵"]);
+
+function formatDynamicRef(
+  quantity: number | null,
+  unit: string | null,
+  scale: number,
+  rawNote: string | null,
+): string | null {
+  if (unit && COUNTABLE_UNITS.has(unit)) {
+    // Only keep non-quantity prep notes (skip redundant "约X个...")
+    if (!rawNote || /^约?\d/.test(rawNote.trim())) return null;
+    return rawNote;
+  }
+  if (scale !== 1 && quantity !== null && unit) {
+    const scaled = Math.round(quantity * scale * 10) / 10;
+    if (unit === "克" || unit === "g") {
+      if (scaled >= 500) return `约 ${(scaled / 500).toFixed(1).replace(/\.0$/, "")} 斤`;
+      if (scaled >= 50) return `约 ${(scaled / 50).toFixed(1).replace(/\.0$/, "")} 两`;
+      if (scaled >= 5) return `约 ${Math.max(1, Math.round(scaled / 5))} 茶匙`;
+      return null;
+    }
+    if (unit === "毫升" || unit === "ml") {
+      const spoons = Math.round((scaled / 15) * 10) / 10;
+      const caps = Math.max(1, Math.round(scaled / 7));
+      if (scaled >= 15) return `约 ${spoons} 瓷勺（约 ${caps} 个矿泉水瓶盖）`;
+      return `约 ${caps} 个500ml矿泉水瓶盖`;
+    }
+    return null;
+  }
+  return rawNote;
+}
+
 export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
   const [servings, setServings] = useState(recipe.servings || 2);
   const [favorited, setFavorited] = useState(recipe.is_favorited);
@@ -277,8 +309,10 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                           <span className="block font-medium text-forest">
                             {formatAmount(item.quantity, item.unit, item.amount)}
                           </span>
-                          {item.note && (
-                            <span className="block text-[11px] text-ink-muted">{item.note}</span>
+                          {formatDynamicRef(item.quantity, item.unit, scale, item.note) && (
+                            <span className="block text-[11px] text-ink-muted">
+                              {formatDynamicRef(item.quantity, item.unit, scale, item.note)}
+                            </span>
                           )}
                         </span>
                       </button>
@@ -320,8 +354,10 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                             <span className="block font-medium text-ink">
                               {formatAmount(item.quantity, item.unit, item.amount)}
                             </span>
-                            {item.note && (
-                              <span className="block text-[11px] text-ink-muted">{item.note}</span>
+                            {formatDynamicRef(item.quantity, item.unit, scale, item.note) && (
+                              <span className="block text-[11px] text-ink-muted">
+                                {formatDynamicRef(item.quantity, item.unit, scale, item.note)}
+                              </span>
                             )}
                           </span>
                         </button>

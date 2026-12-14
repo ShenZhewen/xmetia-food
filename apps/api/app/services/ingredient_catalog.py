@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -86,8 +87,19 @@ for _spec in BASE_INGREDIENT_CATALOG:
         _ALIAS_TO_CANONICAL[_alias] = _spec
 
 
+def strip_ingredient_modifiers(raw_name: str) -> tuple[str, str | None]:
+    """Strip parenthetical modifiers like '猪肉(肥三瘦七)' -> ('猪肉', '肥三瘦七')."""
+    text = raw_name.strip()
+    m = re.search(r"[（(]([^）)]+)[）)]", text)
+    if not m:
+        return text, None
+    modifier = m.group(1).strip()
+    cleaned = re.sub(r"\s*[（(][^）)]+[）)]\s*", "", text).strip()
+    return cleaned or text, modifier or None
+
+
 def lookup_ingredient_spec(name: str) -> BaseIngredientSpec | None:
-    clean = name.strip()
+    clean, _ = strip_ingredient_modifiers(name)
     if clean in _ALIAS_TO_CANONICAL:
         return _ALIAS_TO_CANONICAL[clean]
     for alias, spec in _ALIAS_TO_CANONICAL.items():

@@ -142,3 +142,17 @@ async def test_multi_domain_scheduler_skips_cooling_site_and_runs_ready_sites() 
     await scheduler.mark_domain_cooldown(sources[0])
     assert await scheduler.is_domain_ready(sources[0]) is False
     assert await scheduler.is_domain_ready(sources[1]) is True
+
+
+def test_qa_rejects_parenthetical_ingredient_and_misclassified_drink() -> None:
+    issues = validate_qa_output(
+        ["用 200 毫升沸水冲泡玫瑰花 3 分钟。"],
+        {
+            "clean_name": "双色蜂蜜玫瑰茶",
+            "cuisine": "家常菜",
+            "ingredients": [{"name": "猪肉(肥三瘦七)", "quantity": 200, "unit": "克", "amount_text": "200克"}],
+            "steps": [{"instruction": "用 200 毫升沸水冲泡玫瑰花 3 分钟至出香", "heat": None, "duration_seconds": [120, 240], "method": "其他"}],
+        },
+    )
+    assert any("括号修饰语" in i for i in issues)
+    assert any("饮品茶饮" in i for i in issues)

@@ -18,11 +18,12 @@ from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.redis_client import CacheAndRateLimitService
 from app.models.ingestion import RecipeReviewRun, RecipeRevision
-from app.models.recipe import Dish, Ingredient, Recipe, RecipeIngredient, RecipeStep
+from app.models.recipe import Dish, Ingredient, Recipe, RecipeIngredient, RecipeStep, RecipeTag, Tag
 from app.services.ingredient_catalog import (
     COMPOUND_INGREDIENT_SPLITS,
     find_missing_step_seasonings,
     lookup_ingredient_spec,
+    strip_ingredient_modifiers,
 )
 
 logger = logging.getLogger("xmetai.qa")
@@ -30,6 +31,13 @@ logger = logging.getLogger("xmetai.qa")
 REVIEWER_NAME = "deepseek-qa-v2"
 
 HEAT_LEVELS_CN = ("小火", "中小火", "中火", "中大火", "大火")
+VALID_CUISINES = (
+    "川菜", "粤菜", "湘菜", "鲁菜", "苏菜", "浙菜", "闽菜", "徽菜",
+    "东北菜", "西北菜", "云南菜", "新疆菜",
+    "饮品茶饮", "甜品烘焙", "面点小吃", "汤羹粥品", "凉菜卤味", "家常菜",
+)
+DRINK_NAME_MARKERS = ("茶", "汁", "饮", "奶茶", "拿铁", "咖啡", "露", "豆浆")
+COUNTABLE_UNITS = ("个", "根", "颗", "瓣", "片", "块", "只", "条", "朵")
 HEAT_TO_ENUM = {
     "小火": "low",
     "中小火": "low",
@@ -65,43 +73,54 @@ COOKING_DURATION_BOUNDS: dict[str, tuple[int, int]] = {
     "其他": (0, 14400),
 }
 
-QA_SYSTEM_PROMPT = """你是中式菜谱的资深质检编辑，负责把家常菜谱整理成真正“新手零翻车”的保姆级标准。
-你必须完成五件事：
-1. **规范化并补全备料清单（ingredients 主料 + seasonings 调味与香辛料）**：
-   - 必须把「葱姜蒜」「葱姜」「姜蒜」「油盐」等复合词拆分为独立标准食材（如 小葱、姜、大蒜）；
-   - 必须反查全部步骤，把步骤中出现但原清单遗漏的每一种食材和调料（如酱油/生抽、料酒、白糖、食用油、盐等）100% 补全进备料清单；
-   - **禁止使用“适量/少许/若干”作为唯一用量**！根据主料份量推算合理的精确克重或毫升数（quantity + unit），并在 household_ref 里给出新手秒懂的生活化参照系（例如：“约2个500ml矿泉水瓶盖”、“约1瓷勺”、“约3片硬币厚度”、“约3瓣拍碎”、“半个矿泉水瓶盖平铺”）。
-2. **改写每一步的措辞**：动词开头、短句、每步不超过 85 字，专业词首次出现加括号解释，且每步必须包含至少一个具体数字（尺寸/时长/温度/用量）。
-3. **补全火候、时长与判据**：火力档只能是 小火/中小火/中火/中大火/大火 或 null；时长写秒数区间并给出可观察的视觉/嗅觉判据。
-4. **补充失败提示、安全提示与风味地域**：给出具体省份或文化风味片区（如 江南/川渝/岭南/齐鲁/东北/湘赣/闽台/华北/西北），**绝不要写“全国流传”**。
-5. **给出 4 维客观评分（0-100）**：clarity、completeness、safety、authenticity。
+QA_SYSTEM_PROMPT = """你是中式菜谱的资深质检编辑，负责把菜谱整理成真正“新手零翻车”的保姆级标准，并对菜名、分类、食材、步骤与地域做全维度 AI 审查。
+你必须完成六件事：
+1. **清洗菜名与审查分类（clean_name / cuisine / tags）**：
+   - clean_name：去掉源站营销前缀（如「【膳食】」「早餐之」「秘制」等），保留地道本名；
+   - cuisine：必须从严格白名单选出最贴切的一项：川菜/粤菜/湘菜/鲁菜/苏菜/浙菜/闽菜/徽菜/东北菜/西北菜/云南菜/新疆菜/饮品茶饮/甜品烘焙/面点小吃/汤羹粥品/凉菜卤味/家常菜（茶饮/果汁必须归为「饮品茶饮」，甜羹/甜品归「甜品烘焙」或「汤羹粥品」，绝不能把饮料归到「家常菜」）；
+   - tags：输出 3–5 个精准标签。
+2. **规范化并补全备料清单（ingredients 主料 + seasonings 调味与香辛料）**：
+   - 食材名必须纯净标准，**禁止把括号选材说明写进食材名**（例如不能写「猪肉(肥三瘦七)」，应写标准名「五花肉」或「猪肉」，把「肥三瘦七」放进 prep_note）；
+   - 必须把「葱姜蒜」「葱姜」「姜蒜」「油盐」等复合词拆分为独立标准食材（小葱、姜、大蒜）；
+   - 必须反查全部步骤，把步骤中出现但原清单遗漏的每一种食材和调料 100% 补全；
+   - **禁止只写「适量/少许」**，给出合理精确数值（quantity + unit）；仅当单位是克/毫升时才在 household_ref 里给生活参照（如「约1瓷勺」「约2个500ml矿泉水瓶盖」）；**如果是「个/根/颗/瓣/片/块」等本身直观的单位，household_ref 必须填 null，不要硬写废话（如不要给 3个鸡蛋 写「约1个普通鸡蛋」）**。
+3. **改写每一步的措辞**：动词开头、短句、每步不超过 85 字，专业词首次出现加括号解释，且每步必须包含至少一个具体数字。
+4. **补全火候、时长与判据**：火力档只能是 小火/中小火/中火/中大火/大火 或 null；时长写秒数区间并给出可观察判据。
+5. **补充失败提示、安全提示与风味地域**：给出具体省份或文化风味片区（如 江南/川渝/岭南/齐鲁/东北/华北），**绝不要写“全国流传”**。
+6. **给出 4 维客观评分（0-100）**：clarity、completeness、safety、authenticity。
 
 严格禁止（防幻觉红线）：
 - 新增、删除或合并步骤，输出 steps 数量必须与输入完全一致；
 - 编造原文不存在的烹饪工艺或精确热量/营养数字；
-- 备料清单里保留「葱姜蒜」等合并食材，或留空/只写「适量」；
+- 食材名包含括号修饰语或合并词（如 猪肉(肥三瘦七)、葱姜蒜）；
+- 把茶饮/果汁归类为「家常菜」；
 - 出现「炒熟即可 / 看着办 / 自行调整」等空洞表述。
 
 只输出严格合法的 JSON，不要输出 Markdown 代码块。"""
 
-QA_USER_TEMPLATE = """请质检并规范化以下菜谱，输出 JSON：
+QA_USER_TEMPLATE = """请对以下菜谱执行全维度 AI 审查与规范化，输出 JSON：
 {{
+  "clean_name": "清洗后的标准菜名",
+  "cuisine": "川菜|粤菜|湘菜|鲁菜|苏菜|浙菜|闽菜|徽菜|东北菜|西北菜|云南菜|新疆菜|饮品茶饮|甜品烘焙|面点小吃|汤羹粥品|凉菜卤味|家常菜",
+  "tags": ["标签1", "标签2", "标签3"],
   "ingredients": [
     {{
-      "name": "标准主料名（如 螺蛳）",
+      "name": "纯净标准主料名（不含括号修饰语）",
       "quantity": 500,
       "unit": "克",
       "amount_text": "500克",
-      "household_ref": "约1斤"
+      "household_ref": "仅克/毫升需要生活参照，直观单位填 null",
+      "prep_note": "可选选材或切配说明（如 肥三瘦七 / 去骨切丁）或 null"
     }}
   ],
   "seasonings": [
     {{
-      "name": "标准调料/香辛料名（拆分葱姜蒜，补齐步骤中提到的所有调料）",
+      "name": "纯净标准调料/香辛料名（拆分葱姜蒜，补齐步骤中所有调料）",
       "quantity": 15,
       "unit": "毫升",
       "amount_text": "15毫升",
-      "household_ref": "约1瓷勺 / 约2个500ml矿泉水瓶盖"
+      "household_ref": "约1瓷勺 / 约2个500ml矿泉水瓶盖",
+      "prep_note": null
     }}
   ],
   "steps": [
@@ -116,8 +135,8 @@ QA_USER_TEMPLATE = """请质检并规范化以下菜谱，输出 JSON：
   ],
   "time_minutes": 20,
   "region": {{
-    "province": "江南 或 具体省份（如 四川省/广东省/浙江省，不要写全国）",
-    "city": "代表城市或风味片区（如 江浙水乡/成都市/杭州市，不要写全国流传）",
+    "province": "江南 或 具体省份（不要写全国）",
+    "city": "代表城市或风味片区（不要写全国流传）",
     "latitude": 30.27,
     "longitude": 120.15,
     "note": "一句话地域风味考据"
@@ -198,12 +217,22 @@ def validate_qa_output(
             listed_names.append(name)
             if name in COMPOUND_INGREDIENT_SPLITS:
                 issues.append(f"备料清单未拆分复合食材：{name}")
+            if "(" in name or "（" in name:
+                issues.append(f"食材名「{name}」包含括号修饰语，请改为标准食材名并将说明移至 prep_note")
             if qty is None and (not amt or amt in ("适量", "少许", "若干")):
                 issues.append(f"食材「{name}」不能只写适量，必须给出精确数值与生活化参照系")
 
         missing = find_missing_step_seasonings(step_texts, listed_names)
         if missing:
             issues.append(f"步骤中提到了以下调料，但备料清单遗漏：{', '.join(missing)}")
+
+    # Validate cuisine classification
+    cuisine = str(ai_result.get("cuisine") or "").strip()
+    clean_name = str(ai_result.get("clean_name") or "").strip()
+    if cuisine and cuisine not in VALID_CUISINES:
+        issues.append(f"分类「{cuisine}」不在标准白名单内")
+    if clean_name and any(clean_name.endswith(m) for m in DRINK_NAME_MARKERS) and cuisine == "家常菜":
+        issues.append(f"「{clean_name}」属于饮品，不能分类为「家常菜」，应归为「饮品茶饮」")
 
     # Reject generic "全国 / 全国流传" region labels
     reg = ai_result.get("region")
@@ -408,7 +437,7 @@ class AiQaService:
                     for item in items:
                         if not isinstance(item, dict):
                             continue
-                        raw_name = str(item.get("name") or "").strip()
+                        raw_name, modifier = strip_ingredient_modifiers(str(item.get("name") or ""))
                         if not raw_name:
                             continue
                         pos += 1
@@ -423,6 +452,7 @@ class AiQaService:
                             ing_obj = Ingredient(
                                 canonical_name=canon_name,
                                 category=(spec.category if spec else ("调味" if section == "seasoning" else "主料")),
+                                nutrition_per_100g={"review_status": "pending"},
                             )
                             self.db.add(ing_obj)
                             await self.db.flush()
@@ -433,19 +463,25 @@ class AiQaService:
                         amt_text = str(item.get("amount_text") or "").strip()
                         if not amt_text and qty is not None:
                             amt_text = f"{qty_val}{unit or ''}"
-                        ref_note = str(item.get("household_ref") or "").strip() or None
+                        prep_note = str(item.get("prep_note") or modifier or "").strip()
+                        href = str(item.get("household_ref") or "").strip()
+                        # Drop redundant household ref for intuitive countable units like 个/根/瓣
+                        if unit in COUNTABLE_UNITS:
+                            href = ""
+                        note_parts = [p for p in (prep_note, href) if p]
+                        final_note = " · ".join(note_parts) if note_parts else None
 
                         self.db.add(
                             RecipeIngredient(
                                 recipe_id=recipe.id,
                                 ingredient_id=ing_obj.id,
                                 section=section,
-                                raw_name=raw_name[:120],
+                                raw_name=canon_name[:120],
                                 normalized_name=canon_name.lower(),
                                 amount_text=amt_text[:80],
                                 quantity=qty,
                                 unit=unit[:32] if unit else None,
-                                note=ref_note[:160] if ref_note else None,
+                                note=final_note[:160] if final_note else None,
                                 position=pos,
                             )
                         )
@@ -484,29 +520,52 @@ class AiQaService:
 
             if isinstance(ai_result.get("time_minutes"), (int, float)) and ai_result["time_minutes"] > 0:
                 recipe.time_minutes = int(ai_result["time_minutes"])
+
+            clean_name = str(ai_result.get("clean_name") or "").strip()
+            if clean_name:
+                recipe.name = clean_name[:160]
+            ai_cuisine = str(ai_result.get("cuisine") or "").strip()
+            if ai_cuisine in VALID_CUISINES:
+                recipe.cuisine = ai_cuisine
+
+            ai_tags = [str(t).strip() for t in (ai_result.get("tags") or []) if str(t).strip()][:5]
+            if ai_tags:
+                await self.db.execute(delete(RecipeTag).where(RecipeTag.recipe_id == recipe.id))
+                for tname in dict.fromkeys(ai_tags):
+                    tag_obj = (
+                        await self.db.execute(select(Tag).where(Tag.name == tname[:64]))
+                    ).scalar_one_or_none()
+                    if tag_obj is None:
+                        tag_obj = Tag(name=tname[:64])
+                        self.db.add(tag_obj)
+                        await self.db.flush()
+                    self.db.add(RecipeTag(recipe_id=recipe.id, tag_id=tag_obj.id))
+
             recipe.review_score = Decimal(str(overall_score))
             recipe.version += 1
 
-            reg = ai_result.get("region")
-            if isinstance(reg, dict) and reg.get("province") and reg.get("city"):
-                prov = str(reg["province"]).strip()
-                city = str(reg["city"]).strip()
-                lat = reg.get("latitude")
-                lng = reg.get("longitude")
-                if (
-                    prov
-                    and city
-                    and "全国" not in prov
-                    and "全国" not in city
-                    and isinstance(lat, (int, float))
-                    and isinstance(lng, (int, float))
-                    and -90 <= lat <= 90
-                    and -180 <= lng <= 180
-                ):
-                    dish = (
-                        await self.db.execute(select(Dish).where(Dish.id == recipe.dish_id))
-                    ).scalar_one_or_none()
-                    if dish is not None and (dish.geo_precision in ("pending", "national") or "全国" in dish.city):
+            dish = (
+                await self.db.execute(select(Dish).where(Dish.id == recipe.dish_id))
+            ).scalar_one_or_none()
+            if dish is not None:
+                if ai_cuisine in VALID_CUISINES:
+                    dish.cuisine = ai_cuisine
+                reg = ai_result.get("region")
+                if isinstance(reg, dict) and reg.get("province") and reg.get("city"):
+                    prov = str(reg["province"]).strip()
+                    city = str(reg["city"]).strip()
+                    lat = reg.get("latitude")
+                    lng = reg.get("longitude")
+                    if (
+                        prov
+                        and city
+                        and "全国" not in prov
+                        and "全国" not in city
+                        and isinstance(lat, (int, float))
+                        and isinstance(lng, (int, float))
+                        and -90 <= lat <= 90
+                        and -180 <= lng <= 180
+                    ) and (dish.geo_precision in ("pending", "national") or "全国" in dish.city):
                         dish.province = prov[:64]
                         dish.city = city[:64]
                         dish.latitude = float(lat)
