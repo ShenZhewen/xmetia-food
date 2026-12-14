@@ -6,6 +6,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -40,6 +41,14 @@ class MediaService:
         digest = hashlib.sha256(data).hexdigest()
         media_type = "video" if content_type.startswith("video/") else "image"
         object_key = f"{media_type}s/{digest[:2]}/{digest[:16]}{ext}"
+
+        existing = (
+            await self.db.execute(
+                select(MediaAsset).where(MediaAsset.object_key == object_key)
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            return existing
 
         if self.settings.media_storage_driver == "s3":
             public_url = self._upload_s3(object_key, content_type, data)
