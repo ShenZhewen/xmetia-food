@@ -380,27 +380,48 @@ async def import_repository(
                                     .options(selectinload(Recipe.dish))
                                 )
                             ).scalar_one()
-                            if rec.dish:
-                                if rec.dish.geo_precision == "pending" or not rec.dish.province:
-                                    rec.dish.province = "江南"
-                                    rec.dish.city = "江浙风味"
-                                    rec.dish.latitude = 30.2741
-                                    rec.dish.longitude = 120.1551
-                                    rec.dish.geo_precision = "province"
-                                rec.dish.status = "published"
-                            rec.status = "published"
-                            rec.published_rank = 1
-                            await db.commit()
-                            await cache.delete(
-                                f"recipe:detail:{rec.slug}",
-                                f"recipe:detail:{rec.id}",
-                                "stats:overview",
-                                "map:regions",
-                            )
-                            stats["published"] += 1
-                            logger.info("[PUBLISHED] %s (%s分) -> /recipes/%s", rec.name, rec.review_score, rec.slug)
+                            used_ranks = {
+                                r[0]
+                                for r in (
+                                    await db.execute(
+                                        select(Recipe.published_rank).where(
+                                            Recipe.dish_id == rec.dish_id,
+                                            Recipe.status == "published",
+                                            Recipe.published_rank.is_not(None),
+                                        )
+                                    )
+                                ).all()
+                            }
+                            next_rank = next((rk for rk in (1, 2, 3, 4) if rk not in used_ranks), None)
+                            if next_rank is not None:
+                                if rec.dish:
+                                    if rec.dish.geo_precision == "pending" or not rec.dish.province:
+                                        rec.dish.province = "江南"
+                                        rec.dish.city = "江浙风味"
+                                        rec.dish.latitude = 30.2741
+                                        rec.dish.longitude = 120.1551
+                                        rec.dish.geo_precision = "province"
+                                    rec.dish.status = "published"
+                                rec.status = "published"
+                                rec.published_rank = next_rank
+                                await db.commit()
+                                await cache.delete(
+                                    f"recipe:detail:{rec.slug}",
+                                    f"recipe:detail:{rec.id}",
+                                    "stats:overview",
+                                    "map:regions",
+                                )
+                                stats["published"] += 1
+                                logger.info(
+                                    "[PUBLISHED] %s (rank=%s, %s分) -> /recipes/%s",
+                                    rec.name,
+                                    next_rank,
+                                    rec.review_score,
+                                    rec.slug,
+                                )
                 except Exception as exc:
-                    logger.warning("[QA_ERR] %s: %s", recipe.name, exc)
+                    await db.rollback()
+                    logger.warning("[QA_ERR] %s: %s", parsed["name"], exc)
 
     await cache.close()
     await close_engine()

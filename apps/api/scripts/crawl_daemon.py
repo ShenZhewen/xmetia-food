@@ -45,6 +45,22 @@ async def _qa_and_publish(
                         )
                     ).scalar_one_or_none()
                     if rec and rec.cover_media_id and rec.dish:
+                        used_ranks = {
+                            r[0]
+                            for r in (
+                                await db.execute(
+                                    select(Recipe.published_rank).where(
+                                        Recipe.dish_id == rec.dish_id,
+                                        Recipe.status == "published",
+                                        Recipe.published_rank.is_not(None),
+                                    )
+                                )
+                            ).all()
+                        }
+                        next_rank = next((rk for rk in (1, 2, 3, 4) if rk not in used_ranks), None)
+                        if next_rank is None:
+                            logger.info("[QA_FULL_SLOTS] %s (all 4 ranks occupied, kept in reviewed)", rec.name)
+                            return
                         if rec.dish.geo_precision == "pending" or not rec.dish.province:
                             rec.dish.province = "江南"
                             rec.dish.city = "江浙风味"
@@ -54,7 +70,7 @@ async def _qa_and_publish(
                             rec.dish.geo_note = "经典风味菜品"
                         rec.dish.status = "published"
                         rec.status = "published"
-                        rec.published_rank = 1
+                        rec.published_rank = next_rank
                         await db.commit()
                         await cache.delete(
                             f"recipe:detail:{rec.slug}",
@@ -63,9 +79,10 @@ async def _qa_and_publish(
                             "map:regions",
                         )
                         logger.info(
-                            "[PUBLISHED] %s | %s | score=%s | %s·%s | /recipes/%s",
+                            "[PUBLISHED] %s | %s | rank=%s | score=%s | %s·%s | /recipes/%s",
                             rec.name,
                             rec.cuisine,
+                            next_rank,
                             rec.review_score,
                             rec.dish.province,
                             rec.dish.city,
