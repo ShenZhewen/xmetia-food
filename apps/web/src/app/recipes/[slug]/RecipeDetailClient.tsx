@@ -14,6 +14,10 @@ const HEAT_BADGE: Record<string, { label: string; style: string }> = {
 function formatSourceLabel(sourceCode: string | null, referenceUrl: string | null): string {
   const code = (sourceCode || "").toLowerCase();
   if (code.includes("douguo")) return "豆果美食";
+  if (code.includes("thewoksoflife")) return "The Woks of Life";
+  if (code.includes("omnivorescookbook")) return "Omnivore's Cookbook";
+  if (code.includes("redhousespice")) return "Red House Spice";
+  if (code.includes("bbcgoodfood")) return "BBC Good Food";
   if (code.includes("tiantiancaipu")) return "天天菜谱";
   if (code.includes("xiachufang")) return "下厨房";
   if (code.includes("epicurious")) return "Epicurious";

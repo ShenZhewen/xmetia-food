@@ -75,8 +75,9 @@ COOKING_DURATION_BOUNDS: dict[str, tuple[int, int]] = {
 
 QA_SYSTEM_PROMPT = """你是中式菜谱的资深质检编辑，负责把菜谱整理成真正“新手零翻车”的保姆级标准，并对菜名、分类、食材、步骤与地域做全维度 AI 审查。
 你必须完成六件事：
-1. **清洗菜名与审查分类（clean_name / cuisine / tags）**：
-   - clean_name：去掉源站营销前缀（如「【膳食】」「早餐之」「秘制」等），保留地道本名；
+1. **清洗菜名与审查分类（clean_name / summary / cuisine / tags）**：
+   - 若原菜谱为英文/外文，**必须完整翻译为地道、自然的简体中文**（包括菜名、简介、标准食材名与每一步骤，并将盎司/磅/杯/华氏度精准换算为克/毫升/摄氏度）；
+   - clean_name：去掉源站营销前缀（如「【膳食】」「早餐之」「秘制」等），保留地道中文菜名；
    - cuisine：必须从严格白名单选出最贴切的一项：川菜/粤菜/湘菜/鲁菜/苏菜/浙菜/闽菜/徽菜/东北菜/西北菜/云南菜/新疆菜/饮品茶饮/甜品烘焙/面点小吃/汤羹粥品/凉菜卤味/家常菜（茶饮/果汁必须归为「饮品茶饮」，甜羹/甜品归「甜品烘焙」或「汤羹粥品」，绝不能把饮料归到「家常菜」）；
    - tags：输出 3–5 个精准标签。
 2. **规范化并补全备料清单（ingredients 主料 + seasonings 调味与香辛料）**：
@@ -100,7 +101,8 @@ QA_SYSTEM_PROMPT = """你是中式菜谱的资深质检编辑，负责把菜谱�
 
 QA_USER_TEMPLATE = """请对以下菜谱执行全维度 AI 审查与规范化，输出 JSON：
 {{
-  "clean_name": "清洗后的标准菜名",
+  "clean_name": "清洗并中文化后的标准菜名",
+  "summary": "一句诱人、克制的中文菜品简介（30-60字）",
   "cuisine": "川菜|粤菜|湘菜|鲁菜|苏菜|浙菜|闽菜|徽菜|东北菜|西北菜|云南菜|新疆菜|饮品茶饮|甜品烘焙|面点小吃|汤羹粥品|凉菜卤味|家常菜",
   "tags": ["标签1", "标签2", "标签3"],
   "ingredients": [
@@ -524,6 +526,9 @@ class AiQaService:
             clean_name = str(ai_result.get("clean_name") or "").strip()
             if clean_name:
                 recipe.name = clean_name[:160]
+            ai_summary = str(ai_result.get("summary") or "").strip()
+            if ai_summary:
+                recipe.summary = ai_summary[:500]
             ai_cuisine = str(ai_result.get("cuisine") or "").strip()
             if ai_cuisine in VALID_CUISINES:
                 recipe.cuisine = ai_cuisine
