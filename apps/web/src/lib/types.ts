@@ -106,6 +106,8 @@ export interface MapDishItem {
 
 export interface MapRegionMarker {
   id: string;
+  country?: string;
+  country_code?: string;
   province: string;
   city: string;
   latitude: number;
