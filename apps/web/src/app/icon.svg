@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e4d3d"/>
+      <stop offset="100%" stop-color="#112e24"/>
+    </linearGradient>
+    <linearGradient id="flameOuter" x1="32" y1="10" x2="32" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff8c42"/>
+      <stop offset="55%" stop-color="#d95232"/>
+      <stop offset="100%" stop-color="#a9331c"/>
+    </linearGradient>
+    <linearGradient id="flameInner" x1="32" y1="26" x2="32" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff0a8"/>
+      <stop offset="65%" stop-color="#ffb838"/>
+      <stop offset="100%" stop-color="#f26b29"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bg)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" stroke="#d9cbb4" stroke-opacity="0.28" stroke-width="1.5"/>
+  <!-- Outer stove flame -->
+  <path d="M33.5 11C33.5 11 45 20.8 45 33.4C45 43.2 39.2 50 32 50C24.8 50 19 43.2 19 33.8C19 27.9 22.1 23.1 24.4 20.6C24.1 24.1 25.8 26.8 27.6 27.6C26.4 21.5 29.4 14.8 33.5 11Z" fill="url(#flameOuter)"/>
+  <!-- Inner hearth glow -->
+  <path d="M32.4 25.5C32.4 25.5 39 31.2 39 38.4C39 44.1 35.9 48.2 32 48.2C28.1 48.2 25 44.1 25 38.6C25 35.4 26.5 32.8 28 31.3C28 33.5 29.1 34.9 30.2 35.3C29.6 31.6 30.8 27.8 32.4 25.5Z" fill="url(#flameInner)"/>
+  <!-- Subtle hearth base arc -->
+  <path d="M22 53.5C25.2 54.8 28.5 55.3 32 55.3C35.5 55.3 38.8 54.8 42 53.5" stroke="#f7f3eb" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/>
+</svg>

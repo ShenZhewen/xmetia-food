@@ -32,6 +32,14 @@ JSON_LD_RE = re.compile(
     r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
     re.IGNORECASE | re.DOTALL,
 )
+OG_IMAGE_RE = re.compile(
+    r'<meta[^>]+(?:property|name)=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
+    re.IGNORECASE,
+)
+STEP_IMG_RE = re.compile(
+    r'<img[^>]+(?:data-original|data-src|src)=["\']([^"\']+)["\'][^>]*>',
+    re.IGNORECASE,
+)
 CAPTCHA_MARKERS = ("captcha", "verify you are human", "geetest", "验证码", "人机验证")
 DOMESTIC_DOMAINS = (
     "douguo.com",
@@ -272,8 +280,12 @@ class CrawlerService:
         if existing is not None:
             return {"status": "duplicate", "recipe_id": str(existing.id), "name": existing.name}
 
-        # Best-effort cover & step images (gracefully skipped if source has none)
+        # Best-effort real cover & step images from JSON-LD or og:image (never AI-generated)
         cover_url = _extract_image_url(schema.get("image"), final_url)
+        if not cover_url:
+            og_match = OG_IMAGE_RE.search(html)
+            if og_match:
+                cover_url = urljoin(final_url, og_match.group(1).strip())
         cover_media_id = await self._download_image_asset(cover_url, domain)
 
         dish = (

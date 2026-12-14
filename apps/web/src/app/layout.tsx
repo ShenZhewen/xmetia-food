@@ -9,6 +9,10 @@ export const metadata: Metadata = {
   },
   description:
     "灶见 AI 菜谱工作台：结构化精选菜谱、地域风味地图、DeepSeek 流式智能烹饪助手与互动做菜小游戏。",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+  },
 };
 
 export default function RootLayout({
