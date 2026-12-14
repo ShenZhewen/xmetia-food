@@ -84,6 +84,39 @@ class RecipeRepositoryTests(unittest.TestCase):
         self.assertEqual(location["longitude"], 104.0668)
         self.assertEqual(location["precision"], "city")
 
+    def test_legacy_dish_location_defaults_country_to_china(self) -> None:
+        location = normalized_dish_location(
+            {
+                "location": {
+                    "province": "四川",
+                    "city": "成都",
+                    "latitude": 30.5728,
+                    "longitude": 104.0668,
+                    "precision": "city",
+                }
+            },
+            required=True,
+        )
+
+        self.assertEqual(location["country"], "中国")
+
+    def test_international_dish_location_preserves_country(self) -> None:
+        location = normalized_dish_location(
+            {
+                "location": {
+                    "country": "日本",
+                    "province": "东京都",
+                    "city": "东京",
+                    "latitude": 35.6762,
+                    "longitude": 139.6503,
+                    "precision": "city",
+                }
+            },
+            required=True,
+        )
+
+        self.assertEqual(location["country"], "日本")
+
     def test_two_flavor_variants_do_not_share_content_fingerprint(self) -> None:
         common = {
             "name": "番茄炒蛋",

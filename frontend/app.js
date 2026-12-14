@@ -10,7 +10,8 @@ const API_BASE =
   (isLocalPreview && window.location.port
     ? `${window.location.protocol}//${window.location.hostname}:8000`
     : "");
-const { groupRecipesForMap, precisionLabel } = window.XmetaiMapModel || {};
+const { geometryToPath, groupRecipesForMap, precisionLabel } =
+  window.XmetaiMapModel || {};
 
 const SESSION_ID = (() => {
   const key = "xmetai-food-session";
@@ -65,6 +66,8 @@ const state = {
   runtimeRecipes: new Map(),
   mapMarkers: [],
   selectedMarkerId: "",
+  mapView: "china",
+  countriesGeoJson: null,
   gameLevels: [],
   pendingGameStart: null,
 };
@@ -93,8 +96,13 @@ const elements = {
   recipeDetail: document.querySelector("#recipeDetail"),
   dialogClose: document.querySelector("#dialogClose"),
   mapMarkers: document.querySelector("#mapMarkers"),
+  mapCountries: document.querySelector("#mapCountries"),
+  mapCanvas: document.querySelector("#mapCanvas"),
   mapDishList: document.querySelector("#mapDishList"),
+  mapPanelTitle: document.querySelector("#mapPanelTitle"),
+  mapStage: document.querySelector("#mapStage"),
   mapSummary: document.querySelector("#mapSummary"),
+  mapViewSwitch: document.querySelector(".map-view-switch"),
   mapRegionKicker: document.querySelector("#mapRegionKicker"),
   mapRegionTitle: document.querySelector("#mapRegionTitle"),
   mapRegionNote: document.querySelector("#mapRegionNote"),
@@ -362,10 +370,57 @@ function renderRecipeGrid() {
   elements.clearSearch.hidden = !state.query;
 }
 
+function applyMapViewChrome() {
+  const isWorld = state.mapView === "world";
+  elements.mapPanelTitle.textContent = isWorld
+    ? "世界风味坐标"
+    : "中国家常味觉分布";
+  elements.mapStage.setAttribute(
+    "aria-label",
+    isWorld ? "世界风味地图选菜" : "中国风味地图选菜",
+  );
+  elements.mapCanvas.setAttribute(
+    "aria-label",
+    isWorld ? "可交互的世界风味地图" : "可交互的中国风味地图",
+  );
+  elements.mapCanvas.dataset.view = state.mapView;
+  elements.mapViewSwitch
+    ?.querySelectorAll("[data-map-view]")
+    .forEach((button) => {
+      const isActive = button.dataset.mapView === state.mapView;
+      button.classList.toggle("is-active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+    });
+}
+
+function renderMapCountries() {
+  if (!state.countriesGeoJson || typeof geometryToPath !== "function") return;
+  const features = state.countriesGeoJson.features || [];
+  elements.mapCountries.innerHTML = features
+    .map((feature) => {
+      const path = geometryToPath(feature.geometry, { view: state.mapView });
+      if (!path) return "";
+      const properties = feature.properties || {};
+      const isChina = ["CHN", "TWN"].includes(properties.ISO_A3);
+      return `<path class="map-country${isChina ? " is-china" : ""}" d="${path}"></path>`;
+    })
+    .join("");
+}
+
+function setMapView(view) {
+  const nextView = view === "world" ? "world" : "china";
+  if (state.mapView === nextView) return;
+  state.mapView = nextView;
+  state.selectedMarkerId = "";
+  applyMapViewChrome();
+  renderMapCountries();
+  renderMap();
+}
+
 function mapMarkerMarkup(marker) {
   const isSelected = marker.id === state.selectedMarkerId;
   const radius = Math.min(19, Math.max(12, 9 + marker.recipes.length * 0.65));
-  const labelWidth = Math.max(58, 26 + marker.label.length * 15);
+  const labelWidth = Math.min(180, Math.max(58, 26 + marker.label.length * 15));
   return `
     <g
       class="map-marker is-${escapeHtml(marker.precision)}${isSelected ? " is-selected" : ""}"
@@ -391,11 +446,17 @@ function mapMarkerMarkup(marker) {
 function mapDishCard(recipe) {
   const variantCount = recipe.variants?.length || 1;
   const location = recipe.location || {};
+  const locationLabel = [
+    state.mapView === "world" ? location.country : "",
+    location.city || location.province,
+  ]
+    .filter((value, index, values) => value && values.indexOf(value) === index)
+    .join(" · ");
   return `
     <button class="map-dish-card" type="button" data-recipe-id="${escapeHtml(recipe.id)}">
       <span class="map-dish-card__icon" aria-hidden="true">${escapeHtml(recipe.icon || "🍲")}</span>
       <span class="map-dish-card__copy">
-        <small>${escapeHtml(recipe.cuisine || "家常菜")} · ${escapeHtml(location.city || "风味归档")}</small>
+        <small>${escapeHtml(recipe.cuisine || "家常菜")} · ${escapeHtml(locationLabel || "风味归档")}</small>
         <strong>${escapeHtml(recipe.name)}</strong>
         <span>${escapeHtml(variantCount > 1 ? `${variantCount} 种认可做法` : recipe.variant_name || "经典做法")} · ${escapeHtml(recipe.time_minutes)} 分钟</span>
       </span>
@@ -420,7 +481,11 @@ function renderMapSelection() {
   const regionText =
     marker.precision === "national"
       ? marker.province
-      : [marker.province, marker.city]
+      : [
+          state.mapView === "world" ? marker.country : "",
+          marker.province,
+          marker.city,
+        ]
           .filter((value, index, array) => value && array.indexOf(value) === index)
           .join(" · ");
   elements.mapRegionKicker.textContent = `${precisionLabel(marker.precision)} · ${marker.recipes.length} 道菜`;
@@ -438,7 +503,7 @@ function renderMapSelection() {
 
 function renderMap() {
   if (!state.recipes.length || typeof groupRecipesForMap !== "function") return;
-  const markers = groupRecipesForMap(state.recipes);
+  const markers = groupRecipesForMap(state.recipes, { view: state.mapView });
   state.mapMarkers = markers;
   if (
     !markers.length ||
@@ -449,8 +514,12 @@ function renderMap() {
     )[0];
     state.selectedMarkerId = preferred?.id || "";
   }
+  const visibleRecipeCount = markers.reduce(
+    (total, marker) => total + marker.recipes.length,
+    0,
+  );
   elements.mapSummary.textContent = markers.length
-    ? `${markers.length} 个风味坐标 · ${state.recipes.length} 道菜品`
+    ? `${markers.length} 个风味坐标 · ${visibleRecipeCount} 道菜品`
     : "等待地域数据";
   elements.mapMarkers.innerHTML = markers.map(mapMarkerMarkup).join("");
   renderMapSelection();
@@ -870,6 +939,12 @@ function bindEvents() {
     selectMapMarker(marker.dataset.markerId);
   });
 
+  elements.mapViewSwitch?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-map-view]");
+    if (!button) return;
+    setMapView(button.dataset.mapView);
+  });
+
   elements.mapMarkers.addEventListener("keydown", (event) => {
     if (!["Enter", " "].includes(event.key)) return;
     const marker = event.target.closest("[data-marker-id]");
@@ -928,6 +1003,7 @@ async function bootstrap() {
   state.hasBootstrapped = true;
   renderPrompts();
   bindEvents();
+  applyMapViewChrome();
   applyView({ scroll: false });
 
   try {
@@ -935,20 +1011,33 @@ async function bootstrap() {
       console.error(error);
       return { items: [], total: 0 };
     });
-    const [health, stats, recipesPayload, gamePayload] = await Promise.all([
-      api("/api/health"),
-      api("/api/stats"),
-      api("/api/recipes"),
-      gameLevelsPromise,
-    ]);
+    const countriesPromise = fetch("./data/countries.geo.json")
+      .then((response) => {
+        if (!response.ok) throw new Error("国家边界数据加载失败");
+        return response.json();
+      })
+      .catch((error) => {
+        console.error(error);
+        return null;
+      });
+    const [health, stats, recipesPayload, gamePayload, countriesGeoJson] =
+      await Promise.all([
+        api("/api/health"),
+        api("/api/stats"),
+        api("/api/recipes"),
+        gameLevelsPromise,
+        countriesPromise,
+      ]);
     applyHealth(health);
     state.stats = stats;
     state.recipes = recipesPayload.items || [];
+    state.countriesGeoJson = countriesGeoJson;
     state.gameLevels = gamePayload.items || [];
     state.filteredRecipes = [...state.recipes];
     renderStats();
     renderTagFilters();
     renderRecipeGrid();
+    renderMapCountries();
     renderMap();
     window.XmetaiGameUI?.init({ levels: state.gameLevels });
     if (currentView() === "game") {

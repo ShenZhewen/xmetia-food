@@ -24,6 +24,7 @@ def canonical_row_to_recipe(row: dict[str, Any]) -> dict[str, Any]:
     precision = row.get("geo_precision")
     if precision:
         recipe["location"] = {
+            "country": row.get("country") or "中国",
             "province": row.get("province") or "",
             "city": row.get("city") or "",
             "latitude": row.get("latitude"),
@@ -81,6 +82,7 @@ class PostgresRecipeStore:
                         r.published_rank,
                         r.review_score,
                         d.canonical_name AS dish_name,
+                        d.country,
                         d.province,
                         d.city,
                         d.latitude,

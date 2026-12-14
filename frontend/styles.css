@@ -948,6 +948,54 @@ a {
   margin-bottom: 22px;
 }
 
+.map-panel__controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 9px;
+}
+
+.map-view-switch {
+  display: inline-flex;
+  padding: 3px;
+  background: rgba(24, 63, 50, 0.07);
+  border: 1px solid rgba(31, 47, 40, 0.08);
+  border-radius: 999px;
+}
+
+.map-view-switch button {
+  min-width: 48px;
+  padding: 6px 11px;
+  color: #5f7067;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  transition:
+    color 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.map-view-switch button:hover,
+.map-view-switch button:focus-visible {
+  color: var(--green);
+  outline: none;
+}
+
+.map-view-switch button:focus-visible {
+  box-shadow: 0 0 0 3px rgba(24, 63, 50, 0.14);
+}
+
+.map-view-switch button.is-active {
+  color: #fffaf1;
+  background: var(--green);
+  box-shadow: 0 4px 12px rgba(24, 63, 50, 0.2);
+}
+
 .map-panel__head h2,
 .map-results__head h2 {
   margin: 0;
@@ -966,7 +1014,7 @@ a {
   font-size: 10px;
 }
 
-.china-map-wrap {
+.flavor-map-wrap {
   position: relative;
   overflow: hidden;
   background:
@@ -976,39 +1024,39 @@ a {
   border-radius: 24px;
 }
 
-.china-map {
+.flavor-map {
   display: block;
   width: 100%;
   height: auto;
   min-height: 410px;
 }
 
-.china-map__land,
-.china-map__taiwan,
-.china-map__waterline {
-  fill: url("#mapLandGradient");
-  stroke: rgba(24, 63, 50, 0.22);
-  stroke-width: 2.4;
+.map-countries {
+  filter: url("#mapShadow");
+}
+
+.map-country {
+  fill: #dfe7d9;
+  stroke: rgba(24, 63, 50, 0.28);
+  stroke-width: 0.85;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
-.china-map__taiwan,
-.china-map__waterline {
-  stroke-width: 1.8;
+.flavor-map[data-view="china"] .map-country {
+  fill: #ececdf;
+  stroke: rgba(24, 63, 50, 0.24);
 }
 
-.china-map__river {
-  fill: none;
-  stroke: rgba(94, 146, 157, 0.45);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 2 7;
-  vector-effect: non-scaling-stroke;
+.flavor-map[data-view="world"] .map-country {
+  fill: #dfe7d9;
 }
 
-.china-map__river--south {
-  stroke: rgba(94, 146, 157, 0.3);
+.flavor-map[data-view="china"] .map-country.is-china,
+.flavor-map[data-view="world"] .map-country.is-china {
+  fill: #d4b36f;
+  stroke: #826c43;
+  stroke-width: 1.25;
 }
 
 .map-marker {
@@ -2782,7 +2830,7 @@ kbd {
     grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.7fr);
   }
 
-  .china-map {
+  .flavor-map {
     min-height: 350px;
   }
 
@@ -2973,7 +3021,7 @@ kbd {
     padding-top: 58px;
   }
 
-  .china-map {
+  .flavor-map {
     min-height: 285px;
   }
 
@@ -2981,6 +3029,12 @@ kbd {
     align-items: flex-start;
     flex-direction: column;
     gap: 11px;
+  }
+
+  .map-panel__controls {
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .map-legend {

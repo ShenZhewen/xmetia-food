@@ -25,6 +25,7 @@ def normalized_dish_location(
 ) -> dict[str, Any]:
     raw = recipe.get("location") or {}
     precision = str(raw.get("precision") or "pending").strip()
+    country = str(raw.get("country") or "").strip()
     province = str(raw.get("province") or "").strip()
     city = str(raw.get("city") or "").strip()
     note = str(raw.get("note") or raw.get("geo_note") or "").strip()
@@ -48,6 +49,7 @@ def normalized_dish_location(
         if required:
             raise ValueError("已发布菜品必须包含完整的地域、精度和经纬度信息")
         return {
+            "country": country,
             "province": "",
             "city": "",
             "latitude": None,
@@ -56,6 +58,7 @@ def normalized_dish_location(
             "note": note or "待补充并审核地域归属",
         }
     return {
+        "country": country or "中国",
         "province": province,
         "city": city,
         "latitude": latitude,
@@ -278,6 +281,7 @@ class PostgresRecipeWriter:
                     SET canonical_name = %s,
                         summary = %s,
                         cuisine = %s,
+                        country = %s,
                         province = %s,
                         city = %s,
                         latitude = %s,
@@ -293,6 +297,7 @@ class PostgresRecipeWriter:
                         recipe["name"].strip(),
                         recipe.get("summary", ""),
                         recipe.get("cuisine", "家常菜"),
+                        location["country"],
                         location["province"],
                         location["city"],
                         location["latitude"],
@@ -309,11 +314,11 @@ class PostgresRecipeWriter:
             """
             INSERT INTO dishes (
                 id, slug, canonical_name, summary, cuisine,
-                province, city, latitude, longitude,
+                country, province, city, latitude, longitude,
                 geo_precision, geo_note, aliases, status
             )
             VALUES (
-                %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s,
                 %s, %s, %s, %s
             )
@@ -324,6 +329,7 @@ class PostgresRecipeWriter:
                 recipe["name"].strip(),
                 recipe.get("summary", ""),
                 recipe.get("cuisine", "家常菜"),
+                location["country"],
                 location["province"],
                 location["city"],
                 location["latitude"],

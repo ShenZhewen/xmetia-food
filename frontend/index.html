@@ -10,8 +10,8 @@
     <meta name="theme-color" content="#183f32" />
     <title>灶见 · AI 菜谱工作台</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css" />
-    <link rel="stylesheet" href="./game.css" />
+    <link rel="stylesheet" href="./styles.css?v=20261214-2" />
+    <link rel="stylesheet" href="./game.css?v=20261214-2" />
   </head>
   <body>
     <div class="page-grain" aria-hidden="true"></div>
@@ -256,29 +256,44 @@
             </div>
           </div>
 
-          <section class="map-stage" aria-label="中国风味地图选菜">
+          <section class="map-stage" id="mapStage" aria-label="中国风味地图选菜">
             <div class="map-panel">
               <div class="map-panel__head">
                 <div>
                   <p class="section-kicker">选一个风味坐标</p>
-                  <h2>中国家常味觉分布</h2>
+                  <h2 id="mapPanelTitle">中国家常味觉分布</h2>
                 </div>
-                <span class="map-summary" id="mapSummary">正在定位菜品…</span>
+                <div class="map-panel__controls">
+                  <div class="map-view-switch" role="group" aria-label="地图范围">
+                    <button
+                      class="is-active"
+                      type="button"
+                      data-map-view="china"
+                      aria-pressed="true"
+                    >
+                      中国
+                    </button>
+                    <button
+                      type="button"
+                      data-map-view="world"
+                      aria-pressed="false"
+                    >
+                      世界
+                    </button>
+                  </div>
+                  <span class="map-summary" id="mapSummary">正在定位菜品…</span>
+                </div>
               </div>
 
-              <div class="china-map-wrap">
+              <div class="flavor-map-wrap">
                 <svg
-                  class="china-map"
+                  class="flavor-map"
                   id="mapCanvas"
                   viewBox="0 0 900 600"
                   role="img"
-                  aria-label="可交互的中国风味地图示意"
+                  aria-label="可交互的中国风味地图"
                 >
                   <defs>
-                    <linearGradient id="mapLandGradient" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stop-color="#e8ecd8" />
-                      <stop offset="100%" stop-color="#d7e3d6" />
-                    </linearGradient>
                     <pattern id="mapGrid" width="46" height="46" patternUnits="userSpaceOnUse">
                       <path d="M 46 0 L 0 0 0 46" fill="none" stroke="rgba(24,63,50,.07)" stroke-width="1" />
                     </pattern>
@@ -287,38 +302,7 @@
                     </filter>
                   </defs>
                   <rect width="900" height="600" fill="url(#mapGrid)" />
-                  <path
-                    class="china-map__waterline"
-                    d="M 543 532 C 522 565, 530 585, 566 585 C 594 584, 604 562, 583 538 Z"
-                    aria-hidden="true"
-                  />
-                  <path
-                    class="china-map__taiwan"
-                    d="M 691 448 C 713 457, 716 488, 699 516 C 686 500, 682 473, 691 448 Z"
-                    aria-hidden="true"
-                  />
-                  <path
-                    class="china-map__land"
-                    d="M 78 168
-                       L 168 105 L 302 126 L 464 166 L 628 84
-                       L 780 88 L 842 132 L 808 205 L 760 220
-                       L 718 244 L 692 286 L 690 330 L 678 365
-                       L 655 405 L 644 438 L 615 466 L 566 480
-                       L 544 532 L 505 484 L 430 510 L 374 492
-                       L 342 446 L 285 420 L 205 400 L 128 356
-                       L 62 292 L 78 230 Z"
-                    filter="url(#mapShadow)"
-                  />
-                  <path
-                    class="china-map__river"
-                    d="M 300 330 C 365 292, 420 345, 476 332 S 584 288, 680 328"
-                    aria-hidden="true"
-                  />
-                  <path
-                    class="china-map__river china-map__river--south"
-                    d="M 232 380 C 320 392, 365 425, 438 416 S 566 420, 637 440"
-                    aria-hidden="true"
-                  />
+                  <g id="mapCountries" class="map-countries" aria-hidden="true"></g>
                   <g id="mapMarkers"></g>
                 </svg>
 
@@ -331,7 +315,8 @@
 
               <p class="map-footnote">
                 地域精度分为城市、省域和全国流传。全国流传的菜品集中展示在“全国”坐标，
-                点击坐标即可查看菜品；示意轮廓与坐标仅用于交互展示。
+                点击坐标即可查看菜品。国家边界采用 Natural Earth 低精度数据，
+                仅用于饮食文化关联展示，不作为国界或唯一发源地认定。
               </p>
             </div>
 
@@ -567,9 +552,9 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <noscript>请启用 JavaScript 以使用灶见菜谱服务。</noscript>
-    <script src="./map-model.js" defer></script>
-    <script src="./game-engine.js" defer></script>
-    <script src="./game-ui.js" defer></script>
-    <script src="./app.js" defer></script>
+    <script src="./map-model.js?v=20261214-2" defer></script>
+    <script src="./game-engine.js?v=20261214-2" defer></script>
+    <script src="./game-ui.js?v=20261214-2" defer></script>
+    <script src="./app.js?v=20261214-2" defer></script>
   </body>
 </html>
