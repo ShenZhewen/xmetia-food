@@ -26,6 +26,14 @@ interface GeoCollection {
   features: GeoFeature[];
 }
 
+interface FeatureMeta {
+  name: string;
+  country: string;
+  short: string;
+  kind: string;
+  center: [number, number] | null;
+}
+
 const CHINA_PROVINCE_SHORT: Record<string, string> = {
   北京市: "北京",
   天津市: "天津",
@@ -75,7 +83,7 @@ const COMPACT_REGIONS = new Set([
   "新加坡",
 ]);
 
-const MAP_NAME = "world_china_atlas";
+const MAP_NAME = "world_china_admin1_atlas";
 const DEFAULT_CHINA_CAMERA = {
   center: [104.5, 35.2] as [number, number],
   zoom: 4.1,
@@ -86,7 +94,9 @@ const WORLD_OVERVIEW_CAMERA = {
 };
 
 let atlasRegistered = false;
-const geoCenterCache = new Map<string, [number, number]>();
+const featureMetaCache = new Map<string, FeatureMeta>();
+const countryFeaturesCache = new Map<string, FeatureMeta[]>();
+const countryCenterCache = new Map<string, [number, number]>();
 const chinaProvinceSet = new Set<string>(Object.keys(CHINA_PROVINCE_SHORT));
 
 function escapeHtml(text: string): string {
@@ -124,7 +134,7 @@ export function FlavorAtlasChart({
     return () => window.removeEventListener("resize", check);
   }, []);
 
-  // Load unified World + 34 China Provinces GeoJSON once
+  // Load unified Global Admin-1 + China 34 Provinces GeoJSON once
   useEffect(() => {
     if (atlasRegistered) {
       setMapReady(true);
@@ -138,14 +148,47 @@ export function FlavorAtlasChart({
       })
       .then((geo) => {
         if (cancelled) return;
+        const countryCoords = new Map<string, { lon: number; lat: number; n: number }>();
+
         for (const f of geo.features) {
           const p = f.properties || {};
           const name = String(p.name || "").trim();
-          const center = p.center;
-          if (name && Array.isArray(center) && center.length === 2) {
-            geoCenterCache.set(name, [Number(center[0]), Number(center[1])]);
+          const country = String(p.country || "").trim();
+          const short = String(p.short || name).trim();
+          const kind = String(p.kind || "");
+          const rawCenter = p.center;
+          const center: [number, number] | null =
+            Array.isArray(rawCenter) && rawCenter.length === 2
+              ? [Number(rawCenter[0]), Number(rawCenter[1])]
+              : null;
+
+          if (!name || kind === "border") continue;
+          const meta: FeatureMeta = { name, country, short, kind, center };
+          featureMetaCache.set(name, meta);
+
+          if (country && kind !== "china_province") {
+            const list = countryFeaturesCache.get(country) || [];
+            list.push(meta);
+            countryFeaturesCache.set(country, list);
+            if (center) {
+              const acc = countryCoords.get(country) || { lon: 0, lat: 0, n: 0 };
+              acc.lon += center[0];
+              acc.lat += center[1];
+              acc.n += 1;
+              countryCoords.set(country, acc);
+            }
           }
         }
+
+        for (const [country, acc] of countryCoords.entries()) {
+          if (acc.n > 0) {
+            countryCenterCache.set(country, [
+              Number((acc.lon / acc.n).toFixed(2)),
+              Number((acc.lat / acc.n).toFixed(2)),
+            ]);
+          }
+        }
+
         echarts.registerMap(MAP_NAME, geo as never);
         atlasRegistered = true;
         setMapReady(true);
@@ -181,7 +224,38 @@ export function FlavorAtlasChart({
     return map;
   }, [regions]);
 
-  // Show cities inside selected region, or only top hotspots globally when browsing overview
+  // Map overseas cities to their nearest Admin-1 province/state feature inside the same country
+  const admin1CityMap = useMemo(() => {
+    const map = new Map<string, { count: number; cities: MapCityBubble[] }>();
+    if (!mapReady) return map;
+
+    for (const city of cities) {
+      if (city.country === "中国") continue;
+      const candidates = countryFeaturesCache.get(city.country);
+      if (!candidates || candidates.length === 0) continue;
+
+      let best: FeatureMeta | null = null;
+      let bestDist = Number.POSITIVE_INFINITY;
+      for (const feat of candidates) {
+        if (!feat.center) continue;
+        const dLon = feat.center[0] - city.longitude;
+        const dLat = feat.center[1] - city.latitude;
+        const d2 = dLon * dLon + dLat * dLat;
+        if (d2 < bestDist) {
+          bestDist = d2;
+          best = feat;
+        }
+      }
+      if (!best) best = candidates[0];
+      const bucket = map.get(best.name) || { count: 0, cities: [] };
+      bucket.count += city.dish_count;
+      bucket.cities.push(city);
+      map.set(best.name, bucket);
+    }
+    return map;
+  }, [cities, mapReady]);
+
+  // Show cities inside selected region, or top global hotspots in overview
   const displayedCities = useMemo(() => {
     if (selectedRegion) {
       return cities.filter(
@@ -191,24 +265,30 @@ export function FlavorAtlasChart({
     return cities.slice(0, 14);
   }, [cities, selectedRegion]);
 
-  // Camera target: default centered softly on China (with world draggable all around)
+  // Camera target: default centered softly on China (all world provinces draggable around it)
   const cameraTarget = useMemo(() => {
     if (selectedRegion) {
-      const geoCenter = geoCenterCache.get(selectedRegion);
+      const chinaMeta = featureMetaCache.get(selectedRegion);
+      const foreignCenter = countryCenterCache.get(selectedRegion);
       const reg = regionLookup.get(selectedRegion);
-      const center: [number, number] = geoCenter
-        ? geoCenter
+      const center: [number, number] = chinaMeta?.center
+        ? chinaMeta.center
         : reg?.longitude != null && reg?.latitude != null
           ? [reg.longitude, reg.latitude]
-          : DEFAULT_CHINA_CAMERA.center;
+          : foreignCenter
+            ? foreignCenter
+            : DEFAULT_CHINA_CAMERA.center;
+
       const isChinaProv = chinaProvinceSet.has(selectedRegion);
       const zoom = COMPACT_REGIONS.has(selectedRegion)
         ? 10.5
         : isChinaProv
           ? 7.2
-          : selectedRegion === "美国" || selectedRegion === "俄罗斯" || selectedRegion === "加拿大"
+          : selectedRegion === "美国" ||
+              selectedRegion === "俄罗斯" ||
+              selectedRegion === "加拿大"
             ? 2.8
-            : 5.2;
+            : 5.4;
       return { center, zoom };
     }
     return DEFAULT_CHINA_CAMERA;
@@ -218,16 +298,45 @@ export function FlavorAtlasChart({
     const chart = chartRef.current;
     if (!chart || !mapReady) return;
 
-    const mapSeriesData = regions.map((r) => ({
-      name: r.name,
-      value: r.dish_count,
-      city_count: r.city_count,
-      top_cuisines: r.top_cuisines,
-      sample_dishes: r.sample_dishes,
-      selected: r.name === selectedRegion,
-    }));
+    // Build choropleth values for China 34 provinces + foreign Admin-1 provinces
+    const mapSeriesData: Array<{
+      name: string;
+      value: number;
+      city_count?: number;
+      top_cuisines?: string[];
+      countryName?: string;
+      countryTotal?: number;
+    }> = [];
 
-    // Subtle default highlighting for China's 34 provinces + clean dashed South China Sea border
+    // 1. China 34 provinces
+    for (const r of regions) {
+      if (chinaProvinceSet.has(r.name)) {
+        mapSeriesData.push({
+          name: r.name,
+          value: r.dish_count,
+          city_count: r.city_count,
+          top_cuisines: r.top_cuisines,
+          countryName: "中国",
+          countryTotal: r.dish_count,
+        });
+      } else {
+        // 2. Foreign country -> color its Admin-1 provinces!
+        const countryFeats = countryFeaturesCache.get(r.name) || [];
+        for (const feat of countryFeats) {
+          const matched = admin1CityMap.get(feat.name);
+          // Provinces with exact city dishes get their exact count; sibling provinces in the same country get a subtle base tint (1)
+          mapSeriesData.push({
+            name: feat.name,
+            value: matched ? matched.count : 1,
+            city_count: matched ? matched.cities.length : 0,
+            top_cuisines: r.top_cuisines,
+            countryName: r.name,
+            countryTotal: r.dish_count,
+          });
+        }
+      }
+    }
+
     const geoRegionsConfig: Array<Record<string, unknown>> = [
       {
         name: "南海诸岛线",
@@ -241,7 +350,7 @@ export function FlavorAtlasChart({
       },
     ];
 
-    // Give China provinces a crisp subtle warm-paper border so China stands out softly on the world map
+    // China 34 provinces: crisp warm border so China is gently highlighted on the global province map
     for (const prov of chinaProvinceSet) {
       const hasData = (regionLookup.get(prov)?.dish_count || 0) > 0;
       if (prov === selectedRegion) {
@@ -279,24 +388,20 @@ export function FlavorAtlasChart({
       }
     }
 
-    // If a foreign country is selected, highlight it softly in warm terracotta-peach
+    // If a foreign country is selected, softly highlight all its Admin-1 provinces!
     if (selectedRegion && !chinaProvinceSet.has(selectedRegion)) {
-      geoRegionsConfig.push({
-        name: selectedRegion,
-        itemStyle: {
-          areaColor: "#ebd4c5",
-          borderColor: "#c96b52",
-          borderWidth: 1.5,
-          shadowColor: "rgba(201, 107, 82, 0.16)",
-          shadowBlur: 10,
-        },
-        label: {
-          show: true,
-          color: "#8c3f2b",
-          fontSize: 11,
-          fontWeight: 600,
-        },
-      });
+      const feats = countryFeaturesCache.get(selectedRegion) || [];
+      for (const feat of feats) {
+        const hasCity = admin1CityMap.has(feat.name);
+        geoRegionsConfig.push({
+          name: feat.name,
+          itemStyle: {
+            areaColor: hasCity ? "#e6cab8" : "#f2e4d8",
+            borderColor: "#cf8c76",
+            borderWidth: 0.9,
+          },
+        });
+      }
     }
 
     const scatterData = displayedCities.map((city) => {
@@ -357,9 +462,9 @@ export function FlavorAtlasChart({
             value?: number | [number, number, number];
             data?: {
               cityObj?: MapCityBubble;
-              city_count?: number;
               top_cuisines?: string[];
-              sample_dishes?: string[];
+              countryName?: string;
+              countryTotal?: number;
             };
           };
           if (p.seriesType === "effectScatter" || p.seriesType === "scatter") {
@@ -379,21 +484,42 @@ export function FlavorAtlasChart({
             `;
           }
 
-          const regionName = String(p.name || "");
-          if (!regionName || regionName === "南海诸岛线") return "";
-          const count =
-            typeof p.value === "number" && !Number.isNaN(p.value) ? p.value : 0;
-          if (count === 0) {
-            return `<div style="font-weight:600;color:#2b3a33;">${escapeHtml(regionName)}</div><div style="margin-top:2px;font-size:11px;color:#8a918c;">暂未收录</div>`;
+          const featName = String(p.name || "");
+          if (!featName || featName === "南海诸岛线") return "";
+          const meta = featureMetaCache.get(featName);
+
+          if (meta && meta.kind === "china_province") {
+            const count =
+              typeof p.value === "number" && !Number.isNaN(p.value) ? p.value : 0;
+            if (count === 0) {
+              return `<div style="font-weight:600;color:#2b3a33;">${escapeHtml(featName)}</div><div style="margin-top:2px;font-size:11px;color:#8a918c;">暂未收录</div>`;
+            }
+            const cuisines = (p.data?.top_cuisines || []).slice(0, 3);
+            return `
+              <div style="font-weight:600;color:#2b3a33;">${escapeHtml(featName)}</div>
+              <div style="margin-top:2px;font-size:11px;color:#5a665f;">${count} 道菜谱${cuisines.length ? ` · ${escapeHtml(cuisines.join(" / "))}` : ""}</div>
+            `;
           }
-          const cuisines = (p.data?.top_cuisines || []).slice(0, 3);
-          return `
-            <div style="font-weight:600;color:#2b3a33;">${escapeHtml(regionName)}</div>
-            <div style="margin-top:2px;font-size:11px;color:#5a665f;">${count} 道菜谱${cuisines.length ? ` · ${escapeHtml(cuisines.join(" / "))}` : ""}</div>
-          `;
+
+          // Foreign Admin-1 province/state tooltip
+          const countryName = meta?.country || p.data?.countryName || featName;
+          const countryReg = regionLookup.get(countryName);
+          const matchedBucket = admin1CityMap.get(featName);
+          if (matchedBucket && matchedBucket.count > 0) {
+            return `
+              <div style="font-weight:600;color:#2b3a33;">${escapeHtml(featName)}</div>
+              <div style="margin-top:2px;font-size:11px;color:#5a665f;">当地 ${matchedBucket.count} 道 · ${escapeHtml(countryName)}共 ${countryReg?.dish_count ?? matchedBucket.count} 道</div>
+            `;
+          }
+          if (countryReg && countryReg.dish_count > 0) {
+            return `
+              <div style="font-weight:600;color:#2b3a33;">${escapeHtml(featName)}</div>
+              <div style="margin-top:2px;font-size:11px;color:#5a665f;">${escapeHtml(countryName)}共收录 ${countryReg.dish_count} 道菜谱</div>
+            `;
+          }
+          return `<div style="font-weight:600;color:#2b3a33;">${escapeHtml(featName)}</div><div style="margin-top:2px;font-size:11px;color:#8a918c;">暂未收录</div>`;
         },
       },
-      // Hidden visualMap: keeps airy pastel choropleth coloring without rendering any legend box!
       visualMap: {
         show: false,
         type: "piecewise",
@@ -415,22 +541,27 @@ export function FlavorAtlasChart({
         scaleLimit: { min: 1, max: 14 },
         itemStyle: {
           areaColor: "#f4f1ea",
-          borderColor: "#e2dcd0",
-          borderWidth: 0.65,
+          borderColor: "#dfd8ca",
+          borderWidth: 0.55,
         },
         emphasis: {
           itemStyle: {
             areaColor: "#f1e4d4",
             borderColor: "#cc8168",
-            borderWidth: 1.2,
+            borderWidth: 1.1,
           },
           label: {
             show: true,
             color: "#7a4433",
-            fontSize: 11,
+            fontSize: 10,
             fontWeight: 600,
-            formatter: (p: { name: string }) =>
-              CHINA_PROVINCE_SHORT[p.name] || p.name,
+            formatter: (p: { name: string }) => {
+              const m = featureMetaCache.get(p.name);
+              if (m?.kind === "china_province") {
+                return CHINA_PROVINCE_SHORT[p.name] || p.name;
+              }
+              return m?.short || p.name;
+            },
           },
         },
         label: {
@@ -479,14 +610,29 @@ export function FlavorAtlasChart({
         }
         return;
       }
-      const regionName = String(params.name || "").trim();
-      if (!regionName || regionName === "南海诸岛线") return;
-      onSelectRegion(regionName);
+      const featName = String(params.name || "").trim();
+      if (!featName || featName === "南海诸岛线") return;
+
+      const meta = featureMetaCache.get(featName);
+      if (!meta || meta.kind === "china_province") {
+        onSelectRegion(featName);
+        return;
+      }
+
+      // Clicked a foreign Admin-1 province/state:
+      // If that province has exact matched cities, jump straight to its top city; otherwise select parent country!
+      const bucket = admin1CityMap.get(featName);
+      if (bucket && bucket.cities.length === 1) {
+        onSelectCity(bucket.cities[0]);
+      } else {
+        onSelectRegion(meta.country || featName);
+      }
     };
 
     chart.off("click");
     chart.on("click", handleClick as never);
   }, [
+    admin1CityMap,
     cameraTarget,
     displayedCities,
     isTouchViewport,
@@ -529,7 +675,6 @@ export function FlavorAtlasChart({
     <div className="relative h-[56vh] min-h-[440px] w-full overflow-hidden rounded-2xl border border-[#e3ddd0] bg-gradient-to-br from-[#f3f6f7] via-[#f6f6f2] to-[#f8f5ee] lg:h-[calc(100vh-205px)] lg:min-h-[580px]">
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* Minimalist Top-Left Breadcrumb (Only visible when drilled into a region/city) */}
       {(selectedRegion || selectedCity) && (
         <div className="absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full border border-[#e3ddd0] bg-[#fffdf9]/95 px-3.5 py-1.5 text-xs text-ink shadow-sm backdrop-blur">
           <button
@@ -562,7 +707,6 @@ export function FlavorAtlasChart({
         </div>
       )}
 
-      {/* Minimalist Floating Map Controls */}
       <div className="absolute bottom-3.5 right-3.5 flex flex-col gap-1.5">
         <button
           type="button"
@@ -605,7 +749,7 @@ export function FlavorAtlasChart({
       {(!mapReady || mapError) && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#f6f5f0]/80 backdrop-blur-sm">
           <div className="rounded-2xl border border-[#e3ddd0] bg-[#fffdf9] px-5 py-3 text-xs text-ink-muted shadow-sm">
-            {mapError ? "底图加载失败，请刷新重试。" : "正在加载地图…"}
+            {mapError ? "底图加载失败，请刷新重试。" : "正在加载全球省界底图…"}
           </div>
         </div>
       )}
