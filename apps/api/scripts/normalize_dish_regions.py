@@ -70,8 +70,9 @@ async def run(*, dry_run: bool = False) -> None:
                 await db.commit()
 
         if not dry_run:
-            cache = CacheAndRateLimitService(settings)
-            await cache.delete_prefix("map:")
+            cache = CacheAndRateLimitService(settings.redis_url)
+            await cache.connect()
+            await cache.delete("map:regions")
             await cache.close()
     finally:
         await close_engine()
