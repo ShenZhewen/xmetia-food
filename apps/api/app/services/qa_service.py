@@ -450,7 +450,12 @@ class AiQaService:
                                 select(Ingredient).where(Ingredient.canonical_name == canon_name)
                             )
                         ).scalar_one_or_none()
-                        if ing_obj is None:
+                        # Only add clean short Chinese ingredient names to pending review; skip noisy/English phrases
+                        if (
+                            ing_obj is None
+                            and len(canon_name) <= 16
+                            and re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9·]+", canon_name)
+                        ):
                             ing_obj = Ingredient(
                                 canonical_name=canon_name,
                                 category=(spec.category if spec else ("调味" if section == "seasoning" else "主料")),
@@ -461,7 +466,7 @@ class AiQaService:
 
                         qty_val = item.get("quantity")
                         qty = Decimal(str(qty_val)) if isinstance(qty_val, (int, float)) else None
-                        unit = str(item.get("unit") or "").strip() or None
+                        unit = str(item.get("unit") or "").strip()[:32] or None
                         amt_text = str(item.get("amount_text") or "").strip()
                         if not amt_text and qty is not None:
                             amt_text = f"{qty_val}{unit or ''}"
@@ -476,13 +481,13 @@ class AiQaService:
                         self.db.add(
                             RecipeIngredient(
                                 recipe_id=recipe.id,
-                                ingredient_id=ing_obj.id,
+                                ingredient_id=ing_obj.id if ing_obj is not None else None,
                                 section=section,
                                 raw_name=canon_name[:120],
                                 normalized_name=canon_name.lower(),
                                 amount_text=amt_text[:80],
                                 quantity=qty,
-                                unit=unit[:32] if unit else None,
+                                unit=unit,
                                 note=final_note[:160] if final_note else None,
                                 position=pos,
                             )

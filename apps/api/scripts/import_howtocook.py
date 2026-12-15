@@ -252,120 +252,118 @@ async def import_repository(
                 stats["duplicate"] += 1
                 continue
 
-            # Resolve real cover photo from Markdown reference or sibling jpg/png in dish folder
-            cover_media_id = None
-            if parsed["cover_rel"] and not parsed["cover_rel"].startswith("http"):
-                cover_media_id = await _store_local_photo(media, (md_path.parent / parsed["cover_rel"]).resolve())
-            if cover_media_id is None:
-                for cand in sorted(md_path.parent.glob("*")):
-                    if cand.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
-                        cover_media_id = await _store_local_photo(media, cand)
-                        if cover_media_id:
-                            break
+            try:
+                # Resolve real cover photo from Markdown reference or sibling jpg/png in dish folder
+                cover_media_id = None
+                if parsed["cover_rel"] and not parsed["cover_rel"].startswith("http"):
+                    cover_media_id = await _store_local_photo(media, (md_path.parent / parsed["cover_rel"]).resolve())
+                if cover_media_id is None:
+                    for cand in sorted(md_path.parent.glob("*")):
+                        if cand.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+                            cover_media_id = await _store_local_photo(media, cand)
+                            if cover_media_id:
+                                break
 
-            dish = (
-                await db.execute(select(Dish).where(Dish.canonical_name == parsed["name"]))
-            ).scalar_one_or_none()
-            if dish is None:
-                dish = Dish(
+                dish = (
+                    await db.execute(select(Dish).where(Dish.canonical_name == parsed["name"]))
+                ).scalar_one_or_none()
+                if dish is None:
+                    dish = Dish(
+                        slug=f"htc-{fp[:12]}",
+                        canonical_name=parsed["name"],
+                        summary=parsed["summary"],
+                        cuisine=parsed["cuisine"],
+                        geo_precision="pending",
+                        geo_note="HowToCook 开源菜谱，待 AI 考据地域",
+                        cover_media_id=cover_media_id,
+                        status="draft",
+                    )
+                    db.add(dish)
+                    await db.flush()
+
+                gh_rel = md_path.relative_to(repo_dir).as_posix()
+                ref_url = f"https://github.com/Anduin2017/HowToCook/blob/master/{gh_rel}"
+                recipe = Recipe(
+                    dish_id=dish.id,
                     slug=f"htc-{fp[:12]}",
-                    canonical_name=parsed["name"],
+                    variant_key=f"htc-{fp[:8]}",
+                    variant_name="HowToCook 开源版",
+                    published_rank=None,
+                    review_score=Decimal("0"),
+                    quality_score=Decimal("82" if cover_media_id else "76"),
+                    name=parsed["name"],
                     summary=parsed["summary"],
                     cuisine=parsed["cuisine"],
-                    geo_precision="pending",
-                    geo_note="HowToCook 开源菜谱，待 AI 考据地域",
+                    difficulty="简单",
+                    time_minutes=25,
+                    servings=2,
+                    icon="🍳",
+                    tips=parsed["tips"],
+                    content_fingerprint=fp,
+                    status="reviewed",
+                    source_code="howtocook",
+                    reference_url=ref_url,
                     cover_media_id=cover_media_id,
-                    status="draft",
                 )
-                db.add(dish)
+                db.add(recipe)
                 await db.flush()
 
-            gh_rel = md_path.relative_to(repo_dir).as_posix()
-            ref_url = f"https://github.com/Anduin2017/HowToCook/blob/master/{gh_rel}"
-            recipe = Recipe(
-                dish_id=dish.id,
-                slug=f"htc-{fp[:12]}",
-                variant_key=f"htc-{fp[:8]}",
-                variant_name="HowToCook 开源版",
-                published_rank=None,
-                review_score=Decimal("0"),
-                quality_score=Decimal("82" if cover_media_id else "76"),
-                name=parsed["name"],
-                summary=parsed["summary"],
-                cuisine=parsed["cuisine"],
-                difficulty="简单",
-                time_minutes=25,
-                servings=2,
-                icon="🍳",
-                tips=parsed["tips"],
-                content_fingerprint=fp,
-                status="reviewed",
-                source_code="howtocook",
-                reference_url=ref_url,
-                cover_media_id=cover_media_id,
-            )
-            db.add(recipe)
-            await db.flush()
-
-            sec_pos = {"main": 0, "seasoning": 0}
-            for ing_name, ing_amt, section in parsed_ings:
-                sec_pos[section] += 1
-                clean_ing, modifier = strip_ingredient_modifiers(ing_name)
-                spec = lookup_ingredient_spec(clean_ing)
-                canon_name = spec.canonical_name if spec else clean_ing[:100]
-                ing_obj = (
-                    await db.execute(select(Ingredient).where(Ingredient.canonical_name == canon_name))
-                ).scalar_one_or_none()
-                if ing_obj is None:
-                    ing_obj = Ingredient(
-                        canonical_name=canon_name,
-                        category=(spec.category if spec else ("调味" if section == "seasoning" else "主料")),
-                        nutrition_per_100g={"review_status": "pending"},
+                sec_pos = {"main": 0, "seasoning": 0}
+                for ing_name, ing_amt, section in parsed_ings:
+                    sec_pos[section] += 1
+                    clean_ing, modifier = strip_ingredient_modifiers(ing_name)
+                    spec = lookup_ingredient_spec(clean_ing)
+                    canon_name = spec.canonical_name if spec else clean_ing[:100]
+                    ing_obj = (
+                        await db.execute(select(Ingredient).where(Ingredient.canonical_name == canon_name))
+                    ).scalar_one_or_none()
+                    qty, unit = _parse_amount_parts(ing_amt)
+                    note = modifier or None
+                    db.add(
+                        RecipeIngredient(
+                            recipe_id=recipe.id,
+                            ingredient_id=ing_obj.id if ing_obj is not None else None,
+                            section=section,
+                            raw_name=canon_name[:120],
+                            normalized_name=canon_name.lower(),
+                            amount_text=ing_amt[:80],
+                            quantity=qty,
+                            unit=unit[:32] if unit else None,
+                            note=note[:160] if note else None,
+                            position=sec_pos[section],
+                        )
                     )
-                    db.add(ing_obj)
-                    await db.flush()
-                qty, unit = _parse_amount_parts(ing_amt)
-                note = modifier or None
+
+                for pos, (step_text, step_img_rel) in enumerate(parsed["steps"], start=1):
+                    step_media_id = None
+                    if step_img_rel and not step_img_rel.startswith("http"):
+                        step_media_id = await _store_local_photo(media, (md_path.parent / step_img_rel).resolve())
+                    db.add(
+                        RecipeStep(
+                            recipe_id=recipe.id,
+                            position=pos,
+                            instruction=step_text,
+                            media_id=step_media_id,
+                        )
+                    )
+
                 db.add(
-                    RecipeIngredient(
+                    RecipeSourceLink(
                         recipe_id=recipe.id,
-                        ingredient_id=ing_obj.id,
-                        section=section,
-                        raw_name=canon_name[:120],
-                        normalized_name=canon_name.lower(),
-                        amount_text=ing_amt[:80],
-                        quantity=qty,
-                        unit=unit,
-                        note=note[:160] if note else None,
-                        position=sec_pos[section],
+                        source_id=source.id,
+                        source_url=ref_url,
+                        attribution="Anduin2017/HowToCook",
+                        license_note="Unlicense (Open Source)",
                     )
                 )
-
-            for pos, (step_text, step_img_rel) in enumerate(parsed["steps"], start=1):
-                step_media_id = None
-                if step_img_rel and not step_img_rel.startswith("http"):
-                    step_media_id = await _store_local_photo(media, (md_path.parent / step_img_rel).resolve())
-                db.add(
-                    RecipeStep(
-                        recipe_id=recipe.id,
-                        position=pos,
-                        instruction=step_text,
-                        media_id=step_media_id,
-                    )
-                )
-
-            db.add(
-                RecipeSourceLink(
-                    recipe_id=recipe.id,
-                    source_id=source.id,
-                    source_url=ref_url,
-                    attribution="Anduin2017/HowToCook",
-                    license_note="Unlicense (Open Source)",
-                )
-            )
-            await db.commit()
-            stats["inserted"] += 1
-            logger.info("[IMPORTED] %s (cover=%s)", recipe.name, cover_media_id is not None)
+                await db.commit()
+                stats["inserted"] += 1
+                logger.info("[IMPORTED] %s (cover=%s)", recipe.name, cover_media_id is not None)
+            except Exception as exc:
+                await db.rollback()
+                stats["skipped"] += 1
+                logger.warning("[IMPORT_ERR] %s: %s", md_path.name, exc)
+                continue
 
             if run_qa and settings.deepseek_configured:
                 try:

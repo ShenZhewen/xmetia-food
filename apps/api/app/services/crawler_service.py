@@ -191,14 +191,14 @@ SEASONING_KEYWORDS = (
 
 
 def _parse_amount_parts(amount_text: str) -> tuple[Decimal | None, str | None]:
-    m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*([^\d\s（）()]+)?", amount_text or "")
+    m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*([^\d\s（）()，。,.、;；:：]{1,12})?", amount_text or "")
     if not m:
         return None, None
     try:
         qty = Decimal(m.group(1))
     except Exception:
         qty = None
-    unit = (m.group(2) or "").strip() or None
+    unit = (m.group(2) or "").strip()[:32] or None
     return qty, unit
 
 
@@ -509,32 +509,25 @@ class CrawlerService:
             clean_ing, modifier = strip_ingredient_modifiers(ing_name)
             spec = lookup_ingredient_spec(clean_ing)
             canon_name = spec.canonical_name if spec else clean_ing[:100]
+            # Only link to existing canonical ingredients during raw crawl; never pollute master table with raw/English strings
             ing_obj = (
                 await self.db.execute(
                     select(Ingredient).where(Ingredient.canonical_name == canon_name)
                 )
             ).scalar_one_or_none()
-            if ing_obj is None:
-                ing_obj = Ingredient(
-                    canonical_name=canon_name,
-                    category=(spec.category if spec else ("调味" if section == "seasoning" else "主料")),
-                    nutrition_per_100g={"review_status": "pending"},
-                )
-                self.db.add(ing_obj)
-                await self.db.flush()
             qty, unit = _parse_amount_parts(ing_amt)
             note_parts = [p for p in (modifier, spec.reference_guide if (spec and not qty) else None) if p]
             ref_note = " · ".join(note_parts) if note_parts else None
             self.db.add(
                 RecipeIngredient(
                     recipe_id=recipe.id,
-                    ingredient_id=ing_obj.id,
+                    ingredient_id=ing_obj.id if ing_obj is not None else None,
                     section=section,
                     raw_name=canon_name[:120],
                     normalized_name=canon_name.lower(),
                     amount_text=ing_amt[:80],
                     quantity=qty,
-                    unit=unit,
+                    unit=unit[:32] if unit else None,
                     note=ref_note[:160] if ref_note else None,
                     position=section_pos[section],
                 )

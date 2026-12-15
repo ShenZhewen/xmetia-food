@@ -398,8 +398,11 @@ class RecipeService:
                 )
             ).scalar_one()
         )
-        ingredient_count = int(
-            (await self.db.execute(select(func.count(Ingredient.id)))).scalar_one()
+        all_ings = (await self.db.execute(select(Ingredient.nutrition_per_100g))).scalars().all()
+        ingredient_count = sum(
+            1
+            for meta in all_ings
+            if not (isinstance(meta, dict) and meta.get("review_status") == "pending")
         )
         game_level_count = int(
             (
