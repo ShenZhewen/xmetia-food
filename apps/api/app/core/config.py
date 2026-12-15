@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     crawler_default_delay_seconds: float = 1.5
     crawl_proxy_domestic: str = ""
     crawl_proxy_overseas: str = ""
+    auto_qa_max_published: int = 5000
     local_ingestion_root: str = ""
 
     @property

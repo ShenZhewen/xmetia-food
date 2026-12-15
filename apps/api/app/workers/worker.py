@@ -8,7 +8,7 @@ from typing import Any
 
 from arq import cron
 from arq.connections import RedisSettings
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 
 from app.core.config import get_settings
 from app.core.redis_client import init_cache_service
@@ -96,6 +96,19 @@ async def auto_qa_reviewed_batch(ctx: dict[str, Any]) -> dict[str, Any]:
     processed: list[dict[str, Any]] = []
 
     async with factory() as db:
+        pub_count = int(
+            (
+                await db.execute(
+                    select(func.count(Recipe.id)).where(
+                        Recipe.status == "published",
+                        Recipe.deleted_at.is_(None),
+                    )
+                )
+            ).scalar_one()
+        )
+        if pub_count >= settings.auto_qa_max_published:
+            return {"skipped": "qa_cap_reached", "published": pub_count, "cap": settings.auto_qa_max_published}
+
         reviewed_subq = exists().where(
             RecipeReviewRun.recipe_id == Recipe.id,
             RecipeReviewRun.reviewer_name == REVIEWER_NAME,

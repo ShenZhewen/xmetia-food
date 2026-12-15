@@ -10,7 +10,7 @@ import logging
 import signal
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
@@ -115,29 +115,55 @@ async def run_forever() -> None:
 
     qa_sem = asyncio.Semaphore(4)
     qa_tasks: set[asyncio.Task] = set()
+    qa_cap = settings.auto_qa_max_published
+    qa_paused_logged = False
     logger.info(
-        "24/7 Multi-domain crawler daemon started (%d sources configured)",
+        "24/7 Multi-domain crawler daemon started (%d sources, auto_qa_max_published=%d)",
         len(scheduler.sources),
+        qa_cap,
     )
 
     try:
         while not stop_event.is_set():
             try:
+                # Check if published recipes already reached the auto-QA cap
+                async with factory() as db:
+                    pub_count = int(
+                        (
+                            await db.execute(
+                                select(func.count(Recipe.id)).where(
+                                    Recipe.status == "published",
+                                    Recipe.deleted_at.is_(None),
+                                )
+                            )
+                        ).scalar_one()
+                    )
+                qa_enabled = pub_count < qa_cap
+                if not qa_enabled and not qa_paused_logged:
+                    logger.info(
+                        "[QA_PAUSED_AT_CAP] Published recipes reached %d/%d — stopping DeepSeek QA (0 token mode), continuing free crawling into reviewed pool!",
+                        pub_count,
+                        qa_cap,
+                    )
+                    qa_paused_logged = True
+
                 results = await scheduler.run_concurrent_round()
                 for item in results:
                     if item.get("status") == "inserted":
                         logger.info(
-                            "[CRAWLED] [%s] %s (cover=%s, step_imgs=%s)",
+                            "[CRAWLED] [%s] %s (cover=%s, step_imgs=%s, qa=%s)",
                             item.get("source"),
                             item.get("name"),
                             item.get("has_cover_image"),
                             item.get("step_images_saved"),
+                            "on" if qa_enabled else "off(crawl-only)",
                         )
-                        task = asyncio.create_task(
-                            _qa_and_publish(factory, cache, settings, item["recipe_id"], qa_sem)
-                        )
-                        qa_tasks.add(task)
-                        task.add_done_callback(qa_tasks.discard)
+                        if qa_enabled:
+                            task = asyncio.create_task(
+                                _qa_and_publish(factory, cache, settings, item["recipe_id"], qa_sem)
+                            )
+                            qa_tasks.add(task)
+                            task.add_done_callback(qa_tasks.discard)
             except Exception as exc:
                 logger.exception("Crawl round error: %s", exc)
 
