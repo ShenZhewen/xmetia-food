@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ThumbsDown, ThumbsUp } from "lucide-react";
+import { Star, ThumbsDown, ThumbsUp } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { RecipeDetail } from "@/lib/types";
 
@@ -204,9 +204,6 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
           ← 返回全部菜谱
         </Link>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={handleToggleFavorite} className="btn-quiet">
-            {favorited ? "★ 已收藏" : "☆ 收藏菜谱"}
-          </button>
           <button type="button" onClick={handleAddShoppingList} className="btn-primary">
             加入买菜清单
           </button>
@@ -290,32 +287,65 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                   </strong>
                 </div>
               </div>
-            </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#ece4d5] pt-4">
-              <div className="flex items-center gap-3">
+              {/* Bilibili-inspired Minimalist Reaction Bar: Thumbs Up · Favorite Star · Thumbs Down */}
+              <div className="flex items-center gap-7 pt-2">
                 <button
                   type="button"
                   disabled={voting}
                   aria-label="赞"
                   aria-pressed={userVote === "up"}
                   onClick={() => handleVote("up")}
-                  className={`group inline-flex h-14 min-w-[64px] items-center justify-center gap-2 rounded-2xl border px-5 transition active:scale-95 ${
+                  className={`group inline-flex items-center gap-2 rounded-full px-3 py-2 transition-all duration-200 active:scale-90 ${
                     userVote === "up"
-                      ? "border-forest bg-forest text-paper shadow-soft"
-                      : "border-[#d8cebc] bg-paper text-ink-muted hover:border-forest hover:text-forest"
+                      ? "text-[#fb7299]"
+                      : "text-[#61666d] hover:text-[#fb7299]"
                   }`}
                 >
-                  <ThumbsUp
-                    className={`h-7 w-7 transition-transform group-hover:scale-110 ${
-                      userVote === "up" ? "fill-current" : ""
+                  <span
+                    className={`flex h-12 w-12 items-center justify-center rounded-full transition-all duration-200 ${
+                      userVote === "up"
+                        ? "bg-[#fb7299]/14 ring-2 ring-[#fb7299]/35"
+                        : "bg-paper-warm/90 group-hover:bg-[#fb7299]/10"
                     }`}
-                  />
+                  >
+                    <ThumbsUp
+                      className={`h-7 w-7 transition-transform duration-200 group-hover:scale-110 ${
+                        userVote === "up" ? "fill-current" : ""
+                      }`}
+                    />
+                  </span>
                   {likesCount > 0 && (
-                    <span className="text-base font-semibold tabular-nums">
+                    <span className="text-sm font-semibold tabular-nums">
                       {likesCount}
                     </span>
                   )}
+                </button>
+
+                <button
+                  type="button"
+                  aria-label="收藏"
+                  aria-pressed={favorited}
+                  onClick={handleToggleFavorite}
+                  className={`group inline-flex items-center gap-2 rounded-full px-3 py-2 transition-all duration-200 active:scale-90 ${
+                    favorited
+                      ? "text-[#f5a623]"
+                      : "text-[#61666d] hover:text-[#f5a623]"
+                  }`}
+                >
+                  <span
+                    className={`flex h-12 w-12 items-center justify-center rounded-full transition-all duration-200 ${
+                      favorited
+                        ? "bg-[#f5a623]/15 ring-2 ring-[#f5a623]/35"
+                        : "bg-paper-warm/90 group-hover:bg-[#f5a623]/10"
+                    }`}
+                  >
+                    <Star
+                      className={`h-7 w-7 transition-transform duration-200 group-hover:scale-110 ${
+                        favorited ? "fill-current" : ""
+                      }`}
+                    />
+                  </span>
                 </button>
 
                 <button
@@ -324,25 +354,35 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                   aria-label="踩"
                   aria-pressed={userVote === "down"}
                   onClick={() => handleVote("down")}
-                  className={`group inline-flex h-14 min-w-[64px] items-center justify-center gap-2 rounded-2xl border px-5 transition active:scale-95 ${
+                  className={`group inline-flex items-center gap-2 rounded-full px-3 py-2 transition-all duration-200 active:scale-90 ${
                     userVote === "down"
-                      ? "border-terracotta bg-terracotta text-paper shadow-soft"
-                      : "border-[#d8cebc] bg-paper text-ink-muted hover:border-terracotta hover:text-terracotta"
+                      ? "text-ink"
+                      : "text-[#61666d] hover:text-ink"
                   }`}
                 >
-                  <ThumbsDown
-                    className={`h-7 w-7 transition-transform group-hover:scale-110 ${
-                      userVote === "down" ? "fill-current" : ""
+                  <span
+                    className={`flex h-12 w-12 items-center justify-center rounded-full transition-all duration-200 ${
+                      userVote === "down"
+                        ? "bg-ink/12 ring-2 ring-ink/25"
+                        : "bg-paper-warm/90 group-hover:bg-ink/8"
                     }`}
-                  />
+                  >
+                    <ThumbsDown
+                      className={`h-7 w-7 transition-transform duration-200 group-hover:scale-110 ${
+                        userVote === "down" ? "fill-current" : ""
+                      }`}
+                    />
+                  </span>
                   {dislikesCount > 0 && (
-                    <span className="text-base font-semibold tabular-nums">
+                    <span className="text-sm font-semibold tabular-nums">
                       {dislikesCount}
                     </span>
                   )}
                 </button>
               </div>
+            </div>
 
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#ece4d5] pt-4">
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-xs text-ink-muted">按人数换算用量：</span>
                 <button

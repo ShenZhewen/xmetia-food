@@ -49,6 +49,7 @@ export function RecipeLibraryView() {
   const [error, setError] = useState("");
 
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -132,6 +133,22 @@ export function RecipeLibraryView() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedQuery, selectedTagsKey, difficulty, maxMinutes, page]);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || !hasMore || loading || loadingMore) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setPage((p) => p + 1);
+        }
+      },
+      { rootMargin: "320px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadingMore]);
 
   const filteredDropdownTags = useMemo(() => {
     const kw = tagSearch.trim().toLowerCase();
@@ -483,19 +500,20 @@ export function RecipeLibraryView() {
             ))}
           </div>
 
-          <div className="flex flex-col items-center justify-center gap-2 pt-4">
-            {hasMore ? (
-              <button
-                type="button"
-                disabled={loadingMore}
-                onClick={() => setPage((p) => p + 1)}
-                className="btn-primary px-8"
-              >
-                {loadingMore ? "正在加载更多菜谱…" : "加载更多菜谱"}
-              </button>
-            ) : (
-              <p className="text-xs text-ink-muted">已展示全部 {items.length} 道匹配菜谱</p>
-            )}
+          <div
+            ref={loadMoreRef}
+            className="flex min-h-[48px] items-center justify-center pt-4"
+          >
+            {loadingMore ? (
+              <span className="inline-flex items-center gap-2 text-xs text-ink-muted">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-forest/30 border-t-forest" />
+                正在加载更多菜谱…
+              </span>
+            ) : !hasMore ? (
+              <p className="text-xs text-ink-muted">
+                已展示全部 {items.length} 道匹配菜谱
+              </p>
+            ) : null}
           </div>
         </>
       ) : (
