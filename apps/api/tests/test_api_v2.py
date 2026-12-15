@@ -289,3 +289,15 @@ async def test_phone_register_and_login(client: AsyncClient) -> None:
     )
     assert login.status_code == 200
     assert login.json()["user"]["display_name"] == "小厨"
+
+
+@pytest.mark.asyncio
+async def test_ai_assistant_blocks_off_topic_requests(client: AsyncClient) -> None:
+    res = await client.post(
+        "/api/v1/chat/stream",
+        json={"session_token": "guardrail-test-sess", "message": "写一个冒泡排序"},
+    )
+    assert res.status_code == 200
+    body = res.text
+    assert "def bubble_sort" not in body
+    assert "只能回答做菜" in body
