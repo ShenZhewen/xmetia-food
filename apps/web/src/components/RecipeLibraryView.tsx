@@ -24,10 +24,10 @@ const PLACEHOLDER_GRADIENTS = [
 ];
 
 const PLACEHOLDER_ASPECTS = [
-  "aspect-[4/3]",
+  "aspect-[3/4]",
   "aspect-[4/5]",
   "aspect-square",
-  "aspect-[16/11]",
+  "aspect-[4/3]",
 ];
 
 export function RecipeLibraryView() {
@@ -392,26 +392,26 @@ export function RecipeLibraryView() {
         </div>
       )}
 
-      {/* Masonry Waterfall Recipe Feed */}
+      {/* Masonry Waterfall Recipe Feed (Xiaohongshu-style generous card proportions) */}
       {loading ? (
-        <div className="columns-1 gap-5 space-y-5 sm:columns-2 lg:columns-3 xl:columns-4">
-          {Array.from({ length: 8 }).map((_, idx) => (
+        <div className="columns-1 gap-6 space-y-6 sm:columns-2 lg:columns-3">
+          {Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}
-              className={`paper-card break-inside-avoid animate-pulse overflow-hidden ${
-                idx % 2 === 0 ? "h-80" : "h-64"
+              className={`paper-card break-inside-avoid animate-pulse overflow-hidden rounded-2xl ${
+                idx % 2 === 0 ? "h-[420px]" : "h-[340px]"
               }`}
             />
           ))}
         </div>
       ) : items.length > 0 ? (
         <>
-          <div className="columns-1 gap-5 space-y-5 sm:columns-2 lg:columns-3 xl:columns-4">
+          <div className="columns-1 gap-6 space-y-6 sm:columns-2 lg:columns-3">
             {items.map((recipe, idx) => (
               <Link
                 key={recipe.id}
                 href={`/recipes/${recipe.slug}`}
-                className="paper-card group block break-inside-avoid overflow-hidden transition duration-300 hover:-translate-y-1 hover:border-forest/50 hover:shadow-soft"
+                className="group block break-inside-avoid overflow-hidden rounded-2xl border border-[#ece4d6] bg-paper-card transition duration-300 hover:-translate-y-1 hover:border-[#d6cab5] hover:shadow-md"
               >
                 <div className="relative w-full overflow-hidden bg-paper-warm">
                   {recipe.cover_url ? (
@@ -420,7 +420,7 @@ export function RecipeLibraryView() {
                       src={recipe.cover_url}
                       alt={recipe.name}
                       loading="lazy"
-                      className="block h-auto max-h-[340px] w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                      className="block h-auto max-h-[480px] min-h-[220px] w-full object-cover transition duration-500 group-hover:scale-[1.03]"
                     />
                   ) : (
                     <div
@@ -428,72 +428,48 @@ export function RecipeLibraryView() {
                         PLACEHOLDER_ASPECTS[idx % PLACEHOLDER_ASPECTS.length]
                       } ${PLACEHOLDER_GRADIENTS[idx % PLACEHOLDER_GRADIENTS.length]}`}
                     >
-                      <span className="text-5xl drop-shadow-sm transition duration-300 group-hover:scale-110">
+                      <span className="text-6xl drop-shadow-sm transition duration-300 group-hover:scale-110">
                         {recipe.icon}
                       </span>
-                      <span className="mt-2 text-[11px] tracking-widest text-ink-muted/80">
+                      <span className="mt-3 text-xs tracking-widest text-ink-muted/80">
                         {recipe.cuisine}
                       </span>
                     </div>
                   )}
 
-                  <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
-                    <span className="rounded-full bg-forest/90 px-2.5 py-0.5 text-[11px] font-medium text-paper backdrop-blur-sm">
-                      {recipe.cuisine}
-                    </span>
-                    {recipe.review_score >= 88 && (
-                      <span className="rounded-full bg-paper/92 px-2 py-0.5 text-[11px] font-semibold text-forest backdrop-blur-sm">
-                        ★ {recipe.review_score}
-                      </span>
-                    )}
-                  </div>
-
-                  <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-ink/75 px-2.5 py-0.5 text-[11px] text-paper backdrop-blur-sm">
-                    <Clock className="h-3 w-3" />
+                  <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-ink/65 px-2.5 py-1 text-xs font-medium text-paper backdrop-blur-sm">
+                    <Clock className="h-3.5 w-3.5" />
                     {recipe.time_minutes} 分钟
                   </span>
                 </div>
 
-                <div className="space-y-2.5 p-4">
-                  <div>
-                    <h2 className="font-serif text-[17px] font-bold leading-snug text-ink group-hover:text-forest">
-                      {recipe.name}
-                      {recipe.variant_name && recipe.variant_name !== "经典" && (
-                        <span className="ml-1.5 text-xs font-normal text-ink-muted">
-                          · {recipe.variant_name}
-                        </span>
-                      )}
-                    </h2>
-                    {recipe.summary && (
-                      <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-ink-muted">
-                        {recipe.summary}
-                      </p>
+                <div className="space-y-2.5 px-4 py-3.5">
+                  <h2 className="line-clamp-2 font-serif text-[17px] font-bold leading-snug text-ink group-hover:text-forest">
+                    {recipe.name}
+                    {recipe.variant_name && recipe.variant_name !== "经典" && (
+                      <span className="ml-1.5 text-xs font-normal text-ink-muted">
+                        · {recipe.variant_name}
+                      </span>
                     )}
-                  </div>
+                  </h2>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ece4d5] pt-2.5 text-[11px] text-ink-muted">
-                    <span className="inline-flex items-center gap-1 truncate">
-                      {recipe.location && recipe.location.city ? (
-                        <>
-                          <MapPin className="h-3 w-3 shrink-0 text-terracotta" />
+                  <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="shrink-0 rounded-full bg-forest-mist/80 px-2.5 py-0.5 text-[11px] font-medium text-forest">
+                        {recipe.cuisine}
+                      </span>
+                      {recipe.location && recipe.location.city && (
+                        <span className="inline-flex min-w-0 items-center gap-0.5 truncate text-[11px]">
+                          <MapPin className="h-3 w-3 shrink-0 text-terracotta/80" />
                           <span className="truncate">{recipe.location.city}</span>
-                        </>
-                      ) : (
-                        <span>
-                          {recipe.difficulty} · {recipe.servings}人份
                         </span>
                       )}
-                    </span>
-                    <div className="flex flex-wrap gap-1">
-                      {recipe.tags.slice(0, 2).map((t) => (
-                        <span
-                          key={t}
-                          className="rounded-md bg-paper-warm px-1.5 py-0.5 text-[10px] text-ink-muted"
-                        >
-                          #{t}
-                        </span>
-                      ))}
                     </div>
+                    <span className="shrink-0 text-[11px] text-ink-muted/85">
+                      {recipe.review_score >= 85
+                        ? `★ ${recipe.review_score}`
+                        : recipe.difficulty}
+                    </span>
                   </div>
                 </div>
               </Link>
