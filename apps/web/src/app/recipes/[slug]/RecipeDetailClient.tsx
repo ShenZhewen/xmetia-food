@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Star, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Coffee, Star, ThumbsDown, ThumbsUp } from "lucide-react";
+import { DonateModal } from "@/components/DonateModal";
 import { apiFetch } from "@/lib/api";
 import type { RecipeDetail } from "@/lib/types";
 
@@ -110,6 +111,7 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
   const [dislikesCount, setDislikesCount] = useState(0);
   const [userVote, setUserVote] = useState<"up" | "down" | "none">("none");
   const [voting, setVoting] = useState(false);
+  const [donateOpen, setDonateOpen] = useState(false);
 
   useEffect(() => {
     const clientId = getOrCreateVoterClientId();
@@ -603,6 +605,30 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
             </div>
           )}
 
+          {/* Warm Appreciation Card below steps */}
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e8dfd0] bg-gradient-to-r from-[#fbf7ef] to-[#f7efe3] px-5 py-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/85 text-terracotta shadow-sm">
+                <Coffee className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="font-serif text-sm font-bold text-ink">
+                  这道菜帮你省心做成功了吗？
+                </p>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  灶见无广告免费开放，随心请作者喝杯咖啡，支持服务器与 AI 质检。
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDonateOpen(true)}
+              className="shrink-0 rounded-full bg-terracotta px-4 py-2 text-xs font-medium text-paper shadow-sm transition hover:bg-terracotta/90"
+            >
+              请喝咖啡 ☕
+            </button>
+          </div>
+
           {/* Source Attribution Card */}
           <div className="rounded-2xl border border-[#e5dccb] bg-paper/80 px-5 py-4 text-xs text-ink-muted">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -627,6 +653,8 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
           </div>
         </div>
       </div>
+
+      <DonateModal open={donateOpen} onClose={() => setDonateOpen(false)} />
     </div>
   );
 }

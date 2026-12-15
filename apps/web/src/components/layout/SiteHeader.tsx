@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Coffee } from "lucide-react";
+import { DonateModal } from "@/components/DonateModal";
 import { apiFetch } from "@/lib/api";
 import type { UserProfile } from "@/lib/types";
 
@@ -15,6 +17,7 @@ const NAV_ITEMS = [
 export function SiteHeader() {
   const pathname = usePathname();
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [donateOpen, setDonateOpen] = useState(false);
 
   useEffect(() => {
     apiFetch<UserProfile>("/auth/me")
@@ -60,6 +63,15 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDonateOpen(true)}
+            title="请作者喝杯咖啡"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#e3d7c3] bg-[#faf4ea] px-3 py-1.5 text-xs font-medium text-terracotta transition hover:border-terracotta/50 hover:bg-[#f6ead9]"
+          >
+            <Coffee className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">请喝咖啡</span>
+          </button>
           {user && (user.role === "admin" || user.role === "editor") && (
             <Link
               href="/admin"
@@ -96,6 +108,7 @@ export function SiteHeader() {
           );
         })}
       </nav>
+      <DonateModal open={donateOpen} onClose={() => setDonateOpen(false)} />
     </header>
   );
 }
