@@ -564,15 +564,15 @@ class RecipeService:
     async def get_map_overview(
         self,
         *,
-        scope: str = "china",
+        scope: str = "all",
         cuisine: str = "",
         max_minutes: int | None = None,
         min_score: float | None = None,
         q: str = "",
     ) -> MapOverviewResponse:
-        norm_scope = "world" if scope == "world" else "china"
+        norm_scope = scope if scope in ("all", "china", "world") else "all"
         cache_key = (
-            f"map:overview:v1:{norm_scope}:{cuisine.strip()}:{max_minutes or ''}:"
+            f"map:overview:v2:{norm_scope}:{cuisine.strip()}:{max_minutes or ''}:"
             f"{min_score or ''}:{q.strip().lower()}"
         )
         cached = await self.cache.get_json(cache_key)
@@ -594,7 +594,12 @@ class RecipeService:
         for entry in entries:
             norm = entry["norm"]
             cuisine_counter[entry["cuisine"]] += 1
-            region_key = norm.province if norm_scope == "china" else norm.country
+            if norm_scope == "china":
+                region_key = norm.province
+            elif norm_scope == "world":
+                region_key = norm.country
+            else:
+                region_key = norm.province if norm.is_china else norm.country
             region_groups[region_key].append(entry)
             city_groups[(norm.country, norm.province, norm.city)].append(entry)
 
@@ -681,7 +686,8 @@ class RecipeService:
     async def get_map_dishes(
         self,
         *,
-        scope: str = "china",
+        scope: str = "all",
+        region: str = "",
         country: str = "",
         province: str = "",
         city: str = "",
@@ -693,7 +699,7 @@ class RecipeService:
         page: int = 1,
         page_size: int = 16,
     ) -> MapDishesResponse:
-        norm_scope = "world" if scope == "world" else "china"
+        norm_scope = scope if scope in ("all", "china", "world") else "all"
         entries = await self._load_mapped_dish_entries(
             scope=norm_scope,
             cuisine=cuisine,
@@ -702,6 +708,7 @@ class RecipeService:
             q=q,
         )
 
+        region_f = region.strip()
         country_f = country.strip()
         province_f = province.strip()
         city_f = city.strip()
@@ -709,6 +716,13 @@ class RecipeService:
         filtered: list[dict[str, Any]] = []
         for entry in entries:
             norm = entry["norm"]
+            if region_f:
+                if norm.is_china:
+                    if norm.province != region_f and norm.country != region_f:
+                        continue
+                else:
+                    if norm.country != region_f and norm.province != region_f:
+                        continue
             if country_f and norm.country != country_f:
                 continue
             if province_f and norm.province != province_f:
@@ -786,14 +800,13 @@ class RecipeService:
                 )
             )
 
-        if city_f and province_f and city_f != province_f.rstrip("市省"):
-            region_title = f"{province_f} · {city_f}"
-        elif province_f:
-            region_title = province_f
-        elif country_f:
-            region_title = country_f
+        active_region = region_f or province_f or country_f
+        if city_f and active_region and city_f != active_region.rstrip("市省"):
+            region_title = f"{active_region} · {city_f}"
+        elif active_region:
+            region_title = active_region
         else:
-            region_title = "中国风味全览" if norm_scope == "china" else "世界风味全览"
+            region_title = "全球风味精选" if norm_scope != "china" else "中国风味全览"
 
         region_subtitle = (
             f"收录 {total} 道已考据地域菜品"

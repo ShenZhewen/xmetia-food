@@ -2,11 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as echarts from "echarts";
-import { Compass, Layers, Minus, Plus, RotateCcw } from "lucide-react";
+import { Globe2, Minus, Plus, RotateCcw } from "lucide-react";
 import type { MapCityBubble, MapRegionAggregate } from "@/lib/types";
 
 interface FlavorAtlasChartProps {
-  scope: "china" | "world";
   regions: MapRegionAggregate[];
   cities: MapCityBubble[];
   selectedRegion: string;
@@ -27,18 +26,7 @@ interface GeoCollection {
   features: GeoFeature[];
 }
 
-const COMPACT_PROVINCES = new Set([
-  "北京市",
-  "天津市",
-  "上海市",
-  "香港特别行政区",
-  "澳门特别行政区",
-  "台湾省",
-  "海南省",
-  "宁夏回族自治区",
-]);
-
-const SHORT_PROVINCE_NAME: Record<string, string> = {
+const CHINA_PROVINCE_SHORT: Record<string, string> = {
   北京市: "北京",
   天津市: "天津",
   河北省: "河北",
@@ -75,8 +63,31 @@ const SHORT_PROVINCE_NAME: Record<string, string> = {
   澳门特别行政区: "澳门",
 };
 
-const registeredMaps = new Set<string>();
+const COMPACT_REGIONS = new Set([
+  "北京市",
+  "天津市",
+  "上海市",
+  "香港特别行政区",
+  "澳门特别行政区",
+  "台湾省",
+  "海南省",
+  "宁夏回族自治区",
+  "新加坡",
+]);
+
+const MAP_NAME = "world_china_atlas";
+const DEFAULT_CHINA_CAMERA = {
+  center: [104.5, 35.2] as [number, number],
+  zoom: 4.1,
+};
+const WORLD_OVERVIEW_CAMERA = {
+  center: [24, 24] as [number, number],
+  zoom: 1.25,
+};
+
+let atlasRegistered = false;
 const geoCenterCache = new Map<string, [number, number]>();
+const chinaProvinceSet = new Set<string>(Object.keys(CHINA_PROVINCE_SHORT));
 
 function escapeHtml(text: string): string {
   return text
@@ -87,12 +98,11 @@ function escapeHtml(text: string): string {
 }
 
 function bubbleSize(count: number, focused: boolean): number {
-  const base = 9 + Math.log2(Math.max(1, count) + 1) * 3.6;
-  return Math.round(Math.max(10, Math.min(34, focused ? base + 3 : base)));
+  const base = 7.5 + Math.log2(Math.max(1, count) + 1) * 2.7;
+  return Math.round(Math.max(8, Math.min(26, focused ? base + 3 : base)));
 }
 
 export function FlavorAtlasChart({
-  scope,
   regions,
   cities,
   selectedRegion,
@@ -103,12 +113,9 @@ export function FlavorAtlasChart({
 }: FlavorAtlasChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
-  const [mapReady, setMapReady] = useState(false);
+  const [mapReady, setMapReady] = useState(atlasRegistered);
   const [mapError, setMapError] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState<number>(1.2);
   const [isTouchViewport, setIsTouchViewport] = useState(false);
-
-  const mapName = scope === "china" ? "china_provinces" : "world_zh";
 
   useEffect(() => {
     const check = () => setIsTouchViewport(window.innerWidth < 1024);
@@ -117,102 +124,48 @@ export function FlavorAtlasChart({
     return () => window.removeEventListener("resize", check);
   }, []);
 
-  // Load and register GeoJSON once per scope
+  // Load unified World + 34 China Provinces GeoJSON once
   useEffect(() => {
-    let cancelled = false;
-    setMapError(false);
-
-    if (registeredMaps.has(mapName)) {
+    if (atlasRegistered) {
       setMapReady(true);
       return;
     }
-
-    setMapReady(false);
-    const url =
-      scope === "china"
-        ? "/data/china-provinces.geo.json"
-        : "/data/countries.geo.json";
-
-    fetch(url, { cache: "force-cache" })
+    let cancelled = false;
+    fetch("/data/world-china-atlas.geo.json", { cache: "force-cache" })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json() as Promise<GeoCollection>;
       })
-      .then((raw) => {
+      .then((geo) => {
         if (cancelled) return;
-        let normalized: GeoCollection = raw;
-
-        if (scope === "china") {
-          normalized = {
-            type: "FeatureCollection",
-            features: raw.features.map((f) => {
-              const props = { ...(f.properties || {}) };
-              const name = String(props.name || "").trim();
-              if (!name) {
-                props.name = "南海诸岛线";
-              } else {
-                const center = props.centroid || props.center;
-                if (Array.isArray(center) && center.length === 2) {
-                  geoCenterCache.set(`china:${name}`, [
-                    Number(center[0]),
-                    Number(center[1]),
-                  ]);
-                }
-              }
-              return { ...f, properties: props };
-            }),
-          };
-        } else {
-          normalized = {
-            type: "FeatureCollection",
-            features: raw.features
-              .filter((f) => {
-                const p = f.properties || {};
-                return p.ADMIN !== "Antarctica" && p.NAME_ZH !== "南极洲";
-              })
-              .map((f) => {
-                const props = { ...(f.properties || {}) };
-                const zhName = String(
-                  props.NAME_ZH || props.NAME || props.ADMIN || "",
-                ).trim();
-                props.name = zhName;
-                if (
-                  typeof props.LABEL_X === "number" &&
-                  typeof props.LABEL_Y === "number"
-                ) {
-                  geoCenterCache.set(`world:${zhName}`, [
-                    props.LABEL_X,
-                    props.LABEL_Y,
-                  ]);
-                }
-                return { ...f, properties: props };
-              }),
-          };
+        for (const f of geo.features) {
+          const p = f.properties || {};
+          const name = String(p.name || "").trim();
+          const center = p.center;
+          if (name && Array.isArray(center) && center.length === 2) {
+            geoCenterCache.set(name, [Number(center[0]), Number(center[1])]);
+          }
         }
-
-        echarts.registerMap(mapName, normalized as never);
-        registeredMaps.add(mapName);
+        echarts.registerMap(MAP_NAME, geo as never);
+        atlasRegistered = true;
         setMapReady(true);
       })
       .catch(() => {
         if (!cancelled) setMapError(true);
       });
-
     return () => {
       cancelled = true;
     };
-  }, [mapName, scope]);
+  }, []);
 
-  // Initialize ECharts instance
+  // Initialize ECharts canvas
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const instance = echarts.init(el, undefined, { renderer: "canvas" });
     chartRef.current = instance;
 
-    const resizeObserver = new ResizeObserver(() => {
-      instance.resize();
-    });
+    const resizeObserver = new ResizeObserver(() => instance.resize());
     resizeObserver.observe(el);
 
     return () => {
@@ -224,54 +177,43 @@ export function FlavorAtlasChart({
 
   const regionLookup = useMemo(() => {
     const map = new Map<string, MapRegionAggregate>();
-    for (const r of regions) {
-      map.set(r.name, r);
-    }
+    for (const r of regions) map.set(r.name, r);
     return map;
   }, [regions]);
 
-  // Determine which city bubbles to render:
-  // - If a province/country is selected -> show ALL cities in that province/country (spotlight drill-down)
-  // - Otherwise -> show only top 12 hotspots so overview stays crisp and never crowded
+  // Show cities inside selected region, or only top hotspots globally when browsing overview
   const displayedCities = useMemo(() => {
     if (selectedRegion) {
-      return cities.filter((c) =>
-        scope === "china"
-          ? c.province === selectedRegion
-          : c.country === selectedRegion,
+      return cities.filter(
+        (c) => c.province === selectedRegion || c.country === selectedRegion,
       );
     }
-    return cities.slice(0, 12);
-  }, [cities, scope, selectedRegion]);
+    return cities.slice(0, 14);
+  }, [cities, selectedRegion]);
 
-  // Compute target center & zoom for smooth spotlight drill-down
+  // Camera target: default centered softly on China (with world draggable all around)
   const cameraTarget = useMemo(() => {
     if (selectedRegion) {
-      const geoCenter = geoCenterCache.get(`${scope}:${selectedRegion}`);
+      const geoCenter = geoCenterCache.get(selectedRegion);
       const reg = regionLookup.get(selectedRegion);
       const center: [number, number] = geoCenter
         ? geoCenter
         : reg?.longitude != null && reg?.latitude != null
           ? [reg.longitude, reg.latitude]
-          : scope === "china"
-            ? [104.5, 35.8]
-            : [15, 22];
-      const zoom =
-        scope === "china"
-          ? COMPACT_PROVINCES.has(selectedRegion)
-            ? 4.6
-            : 2.8
-          : selectedRegion === "中国" || selectedRegion === "美国" || selectedRegion === "俄罗斯"
-            ? 2.2
-            : 3.6;
+          : DEFAULT_CHINA_CAMERA.center;
+      const isChinaProv = chinaProvinceSet.has(selectedRegion);
+      const zoom = COMPACT_REGIONS.has(selectedRegion)
+        ? 10.5
+        : isChinaProv
+          ? 7.2
+          : selectedRegion === "美国" || selectedRegion === "俄罗斯" || selectedRegion === "加拿大"
+            ? 2.8
+            : 5.2;
       return { center, zoom };
     }
-    return scope === "china"
-      ? { center: [104.5, 35.8] as [number, number], zoom: 1.22 }
-      : { center: [18, 22] as [number, number], zoom: 1.15 };
-  }, [regionLookup, scope, selectedRegion]);
+    return DEFAULT_CHINA_CAMERA;
+  }, [regionLookup, selectedRegion]);
 
-  // Apply ECharts option
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || !mapReady) return;
@@ -285,62 +227,106 @@ export function FlavorAtlasChart({
       selected: r.name === selectedRegion,
     }));
 
-    // Dim non-selected regions when spotlighting a province/country
+    // Subtle default highlighting for China's 34 provinces + clean dashed South China Sea border
     const geoRegionsConfig: Array<Record<string, unknown>> = [
       {
         name: "南海诸岛线",
         silent: true,
         itemStyle: {
           areaColor: "transparent",
-          borderColor: "#8ca095",
-          borderWidth: 1.1,
+          borderColor: "#b8c4bd",
+          borderWidth: 1,
           borderType: "dashed",
         },
       },
     ];
 
-    if (selectedRegion) {
+    // Give China provinces a crisp subtle warm-paper border so China stands out softly on the world map
+    for (const prov of chinaProvinceSet) {
+      const hasData = (regionLookup.get(prov)?.dish_count || 0) > 0;
+      if (prov === selectedRegion) {
+        geoRegionsConfig.push({
+          name: prov,
+          itemStyle: {
+            areaColor: "#ebd4c5",
+            borderColor: "#c96b52",
+            borderWidth: 1.5,
+            shadowColor: "rgba(201, 107, 82, 0.16)",
+            shadowBlur: 10,
+          },
+          label: {
+            show: true,
+            color: "#8c3f2b",
+            fontSize: 11,
+            fontWeight: 600,
+          },
+        });
+      } else {
+        geoRegionsConfig.push({
+          name: prov,
+          itemStyle: {
+            ...(hasData ? {} : { areaColor: "#f6f3eb" }),
+            borderColor: "#cfc6b5",
+            borderWidth: 0.9,
+          },
+          label: {
+            show: !selectedRegion,
+            color: "#5f6e66",
+            fontSize: 10,
+            formatter: () => CHINA_PROVINCE_SHORT[prov] || prov,
+          },
+        });
+      }
+    }
+
+    // If a foreign country is selected, highlight it softly in warm terracotta-peach
+    if (selectedRegion && !chinaProvinceSet.has(selectedRegion)) {
       geoRegionsConfig.push({
         name: selectedRegion,
         itemStyle: {
-          areaColor: "#255744",
-          borderColor: "#c2593f",
-          borderWidth: 2,
-          shadowColor: "rgba(24, 63, 50, 0.25)",
-          shadowBlur: 12,
+          areaColor: "#ebd4c5",
+          borderColor: "#c96b52",
+          borderWidth: 1.5,
+          shadowColor: "rgba(201, 107, 82, 0.16)",
+          shadowBlur: 10,
         },
         label: {
           show: true,
-          color: "#fcfaf5",
+          color: "#8c3f2b",
+          fontSize: 11,
           fontWeight: 600,
         },
       });
     }
 
     const scatterData = displayedCities.map((city) => {
-      const isSelected = selectedCity === city.city && (!selectedRegion || city.province === selectedRegion || city.country === selectedRegion);
+      const isSelected =
+        selectedCity === city.city &&
+        (!selectedRegion ||
+          city.province === selectedRegion ||
+          city.country === selectedRegion);
       return {
         name: city.city,
         value: [city.longitude, city.latitude, city.dish_count],
         cityObj: city,
         symbolSize: bubbleSize(city.dish_count, Boolean(selectedRegion)),
         itemStyle: {
-          color: isSelected ? "#a73d24" : "#c2593f",
+          color: isSelected ? "#b84f34" : "#d17358",
           borderColor: "#fcfaf5",
-          borderWidth: isSelected ? 2.6 : 1.8,
-          shadowBlur: isSelected ? 14 : 8,
-          shadowColor: "rgba(194, 89, 63, 0.45)",
+          borderWidth: isSelected ? 2.4 : 1.6,
+          shadowBlur: isSelected ? 12 : 6,
+          shadowColor: "rgba(209, 115, 88, 0.35)",
         },
         label: {
-          show: Boolean(selectedRegion) || city.dish_count >= 120,
-          formatter: `${city.city} ${city.dish_count}`,
+          show: Boolean(selectedRegion),
+          formatter: `${city.city}`,
           position: "top" as const,
           distance: 5,
-          color: "#1b2822",
-          fontSize: selectedRegion ? 12 : 11,
+          color: "#3d3a35",
+          fontSize: 11,
           fontWeight: 600,
-          backgroundColor: "rgba(252, 250, 245, 0.86)",
-          borderColor: "rgba(194, 89, 63, 0.28)",
+          backgroundColor: "rgba(252, 250, 245, 0.9)",
+          borderColor: "rgba(209, 115, 88, 0.25)",
           borderWidth: 1,
           borderRadius: 999,
           padding: [2, 6],
@@ -349,21 +335,21 @@ export function FlavorAtlasChart({
     });
 
     const option: echarts.EChartsOption = {
-      animationDurationUpdate: 450,
+      animationDurationUpdate: 420,
       animationEasingUpdate: "cubicOut",
       tooltip: {
         trigger: "item",
         confine: true,
-        backgroundColor: "rgba(252, 250, 245, 0.96)",
-        borderColor: "#d5ddd7",
+        backgroundColor: "rgba(255, 253, 249, 0.96)",
+        borderColor: "#e4ddd0",
         borderWidth: 1,
-        padding: [10, 14],
+        padding: [9, 13],
         textStyle: {
-          color: "#1c2621",
+          color: "#2b332f",
           fontSize: 12,
         },
         extraCssText:
-          "border-radius: 12px; box-shadow: 0 10px 28px rgba(24, 63, 50, 0.14); max-width: 260px;",
+          "border-radius: 12px; box-shadow: 0 8px 24px rgba(40, 50, 44, 0.09); max-width: 240px;",
         formatter: (params: unknown) => {
           const p = params as {
             seriesType?: string;
@@ -379,122 +365,94 @@ export function FlavorAtlasChart({
           if (p.seriesType === "effectScatter" || p.seriesType === "scatter") {
             const c = p.data?.cityObj;
             if (!c) return "";
-            const cuisines = c.top_cuisines.length
-              ? `<div style="margin-top:4px;color:#4f6158;font-size:11px;">代表菜系：${escapeHtml(c.top_cuisines.join(" · "))}</div>`
-              : "";
             const samples = c.sample_dishes.length
-              ? `<div style="margin-top:4px;color:#6b746f;font-size:11px;">热门：${escapeHtml(c.sample_dishes.join("、"))}</div>`
+              ? `<div style="margin-top:4px;color:#747d77;font-size:11px;">${escapeHtml(c.sample_dishes.join(" · "))}</div>`
               : "";
-            const regionLine =
+            const prefix =
               c.province && c.province !== c.city
                 ? `${escapeHtml(c.province)} · `
                 : "";
             return `
-              <div style="font-weight:700;font-size:13px;color:#183f32;">${regionLine}${escapeHtml(c.city)}</div>
-              <div style="margin-top:3px;">收录 <strong style="color:#c2593f;">${c.dish_count}</strong> 道菜品</div>
-              ${cuisines}${samples}
-              <div style="margin-top:6px;color:#183f32;font-size:11px;">点击查看该城菜谱 →</div>
+              <div style="font-weight:600;color:#2b3a33;">${prefix}${escapeHtml(c.city)}</div>
+              <div style="margin-top:2px;font-size:11px;color:#5a665f;">${c.dish_count} 道菜谱</div>
+              ${samples}
             `;
           }
 
           const regionName = String(p.name || "");
           if (!regionName || regionName === "南海诸岛线") return "";
-          const count = typeof p.value === "number" && !Number.isNaN(p.value) ? p.value : 0;
+          const count =
+            typeof p.value === "number" && !Number.isNaN(p.value) ? p.value : 0;
           if (count === 0) {
-            return `<div style="font-weight:700;color:#183f32;">${escapeHtml(regionName)}</div><div style="margin-top:2px;color:#6b746f;">当前筛选条件下暂无收录菜品</div>`;
+            return `<div style="font-weight:600;color:#2b3a33;">${escapeHtml(regionName)}</div><div style="margin-top:2px;font-size:11px;color:#8a918c;">暂未收录</div>`;
           }
-          const cityCount = p.data?.city_count ?? 0;
           const cuisines = (p.data?.top_cuisines || []).slice(0, 3);
-          const samples = (p.data?.sample_dishes || []).slice(0, 3);
           return `
-            <div style="font-weight:700;font-size:13px;color:#183f32;">${escapeHtml(regionName)}</div>
-            <div style="margin-top:3px;">收录 <strong style="color:#c2593f;">${count}</strong> 道菜 · ${cityCount} 个风味城市</div>
-            ${cuisines.length ? `<div style="margin-top:4px;color:#4f6158;font-size:11px;">风味：${escapeHtml(cuisines.join(" · "))}</div>` : ""}
-            ${samples.length ? `<div style="margin-top:4px;color:#6b746f;font-size:11px;">代表：${escapeHtml(samples.join("、"))}</div>` : ""}
-            <div style="margin-top:6px;color:#183f32;font-size:11px;">点击下钻查看城市分布 →</div>
+            <div style="font-weight:600;color:#2b3a33;">${escapeHtml(regionName)}</div>
+            <div style="margin-top:2px;font-size:11px;color:#5a665f;">${count} 道菜谱${cuisines.length ? ` · ${escapeHtml(cuisines.join(" / "))}` : ""}</div>
           `;
         },
       },
+      // Hidden visualMap: keeps airy pastel choropleth coloring without rendering any legend box!
       visualMap: {
+        show: false,
         type: "piecewise",
-        left: 14,
-        bottom: 14,
-        itemWidth: 12,
-        itemHeight: 10,
-        itemGap: 6,
-        textGap: 6,
         seriesIndex: 0,
-        backgroundColor: "rgba(252, 250, 245, 0.88)",
-        borderColor: "#dce4dd",
-        borderWidth: 1,
-        padding: [8, 10],
-        textStyle: {
-          color: "#43524a",
-          fontSize: 11,
-        },
         pieces: [
-          { min: 350, label: "350+ 道", color: "#183f32" },
-          { min: 120, max: 349, label: "120–349 道", color: "#356e57" },
-          { min: 40, max: 119, label: "40–119 道", color: "#6fa188" },
-          { min: 10, max: 39, label: "10–39 道", color: "#adcbb8" },
-          { min: 1, max: 9, label: "1–9 道", color: "#d9e7de" },
-          { max: 0, label: "暂未收录", color: "#ebe4d6" },
+          { min: 350, color: "#93b9a1" },
+          { min: 120, max: 349, color: "#b0ceb9" },
+          { min: 40, max: 119, color: "#c9dfd0" },
+          { min: 10, max: 39, color: "#dfece2" },
+          { min: 1, max: 9, color: "#eef4ef" },
+          { max: 0, color: "#f4f1ea" },
         ],
       },
       geo: {
-        map: mapName,
+        map: MAP_NAME,
         roam: isTouchViewport ? "move" : true,
         center: cameraTarget.center,
         zoom: cameraTarget.zoom,
-        scaleLimit: { min: 1, max: 10 },
+        scaleLimit: { min: 1, max: 14 },
         itemStyle: {
-          areaColor: selectedRegion ? "#efebe1" : "#ebe4d6",
-          borderColor: selectedRegion ? "#d4ccb9" : "#b8ae99",
-          borderWidth: 0.85,
+          areaColor: "#f4f1ea",
+          borderColor: "#e2dcd0",
+          borderWidth: 0.65,
         },
         emphasis: {
           itemStyle: {
-            areaColor: "#c9dfcf",
-            borderColor: "#183f32",
-            borderWidth: 1.4,
+            areaColor: "#f1e4d4",
+            borderColor: "#cc8168",
+            borderWidth: 1.2,
           },
           label: {
             show: true,
-            color: "#183f32",
+            color: "#7a4433",
             fontSize: 11,
             fontWeight: 600,
             formatter: (p: { name: string }) =>
-              scope === "china"
-                ? SHORT_PROVINCE_NAME[p.name] || p.name
-                : p.name,
+              CHINA_PROVINCE_SHORT[p.name] || p.name,
           },
         },
         label: {
-          show: scope === "china" && !selectedRegion,
-          color: "#3d4d45",
-          fontSize: 10,
-          formatter: (p: { name: string }) =>
-            p.name === "南海诸岛线"
-              ? ""
-              : SHORT_PROVINCE_NAME[p.name] || "",
+          show: false,
         },
         regions: geoRegionsConfig,
       },
       series: [
         {
-          name: "地域风味热力",
+          name: "风味分布",
           type: "map",
           geoIndex: 0,
           data: mapSeriesData,
         },
         {
-          name: "城市风味热点",
+          name: "城市热点",
           type: selectedRegion ? "effectScatter" : "scatter",
           coordinateSystem: "geo",
           rippleEffect: {
             brushType: "stroke",
-            scale: 2.6,
-            period: 4,
+            scale: 2.4,
+            period: 4.5,
           },
           zlevel: 2,
           labelLayout: {
@@ -509,7 +467,6 @@ export function FlavorAtlasChart({
     };
 
     chart.setOption(option, { notMerge: true });
-    setZoomLevel(cameraTarget.zoom);
 
     const handleClick = (params: {
       seriesType?: string;
@@ -527,28 +484,17 @@ export function FlavorAtlasChart({
       onSelectRegion(regionName);
     };
 
-    const handleRoam = () => {
-      const opt = chart.getOption() as { geo?: Array<{ zoom?: number }> };
-      const z = opt.geo?.[0]?.zoom;
-      if (typeof z === "number") {
-        setZoomLevel(Number(z.toFixed(2)));
-      }
-    };
-
     chart.off("click");
-    chart.off("georoam");
     chart.on("click", handleClick as never);
-    chart.on("georoam", handleRoam);
   }, [
     cameraTarget,
     displayedCities,
     isTouchViewport,
-    mapName,
     mapReady,
     onSelectCity,
     onSelectRegion,
+    regionLookup,
     regions,
-    scope,
     selectedCity,
     selectedRegion,
   ]);
@@ -556,49 +502,52 @@ export function FlavorAtlasChart({
   const adjustZoom = useCallback((factor: number) => {
     const chart = chartRef.current;
     if (!chart) return;
-    const opt = chart.getOption() as {
-      geo?: Array<{ zoom?: number; center?: [number, number] }>;
-    };
-    const currentZoom = opt.geo?.[0]?.zoom ?? 1.2;
-    const nextZoom = Math.max(1, Math.min(10, Number((currentZoom * factor).toFixed(2))));
+    const opt = chart.getOption() as { geo?: Array<{ zoom?: number }> };
+    const currentZoom = opt.geo?.[0]?.zoom ?? DEFAULT_CHINA_CAMERA.zoom;
+    const nextZoom = Math.max(
+      1,
+      Math.min(14, Number((currentZoom * factor).toFixed(2))),
+    );
     chart.setOption({ geo: [{ zoom: nextZoom }] });
-    setZoomLevel(nextZoom);
   }, []);
 
-  const resetCamera = useCallback(() => {
+  const focusWorld = useCallback(() => {
     onResetSelection();
     const chart = chartRef.current;
     if (!chart) return;
-    const defaultCam =
-      scope === "china"
-        ? { center: [104.5, 35.8], zoom: 1.22 }
-        : { center: [18, 22], zoom: 1.15 };
-    chart.setOption({ geo: [defaultCam] });
-    setZoomLevel(defaultCam.zoom);
-  }, [onResetSelection, scope]);
+    chart.setOption({ geo: [WORLD_OVERVIEW_CAMERA] });
+  }, [onResetSelection]);
+
+  const resetToChina = useCallback(() => {
+    onResetSelection();
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.setOption({ geo: [DEFAULT_CHINA_CAMERA] });
+  }, [onResetSelection]);
 
   return (
-    <div className="relative h-[55vh] min-h-[420px] w-full overflow-hidden rounded-2xl border border-[#d6ded8] bg-gradient-to-br from-[#f6f2e8] via-[#f2f4ee] to-[#eae5d8] lg:h-[calc(100vh-225px)] lg:min-h-[560px]">
+    <div className="relative h-[56vh] min-h-[440px] w-full overflow-hidden rounded-2xl border border-[#e3ddd0] bg-gradient-to-br from-[#f3f6f7] via-[#f6f6f2] to-[#f8f5ee] lg:h-[calc(100vh-205px)] lg:min-h-[580px]">
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* Top-left Breadcrumb & Drill-down Hint */}
-      <div className="pointer-events-none absolute left-3.5 top-3.5 flex flex-wrap items-center gap-2">
-        <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-[#d5ddd7] bg-[#fcfaf5]/95 px-3 py-1.5 text-xs font-medium text-ink shadow-soft backdrop-blur">
-          <Compass className="h-3.5 w-3.5 text-forest" />
+      {/* Minimalist Top-Left Breadcrumb (Only visible when drilled into a region/city) */}
+      {(selectedRegion || selectedCity) && (
+        <div className="absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full border border-[#e3ddd0] bg-[#fffdf9]/95 px-3.5 py-1.5 text-xs text-ink shadow-sm backdrop-blur">
           <button
             type="button"
-            onClick={resetCamera}
-            className={`transition hover:text-forest ${!selectedRegion ? "font-bold text-forest" : "text-ink-muted"}`}
+            onClick={resetToChina}
+            className="text-ink-muted transition hover:text-forest"
           >
-            {scope === "china" ? "中国全图" : "世界全图"}
+            全图
           </button>
           {selectedRegion && (
             <>
-              <span className="text-ink-muted/60">/</span>
+              <span className="text-ink-muted/50">/</span>
               <button
                 type="button"
                 onClick={() => onSelectRegion(selectedRegion)}
-                className={`transition hover:text-forest ${!selectedCity ? "font-bold text-terracotta" : "text-ink-muted"}`}
+                className={`transition hover:text-forest ${
+                  !selectedCity ? "font-semibold text-terracotta" : "text-ink-muted"
+                }`}
               >
                 {selectedRegion}
               </button>
@@ -606,61 +555,57 @@ export function FlavorAtlasChart({
           )}
           {selectedCity && (
             <>
-              <span className="text-ink-muted/60">/</span>
-              <span className="font-bold text-terracotta">{selectedCity}</span>
+              <span className="text-ink-muted/50">/</span>
+              <span className="font-semibold text-terracotta">{selectedCity}</span>
             </>
           )}
         </div>
+      )}
 
-        <span className="hidden items-center gap-1 rounded-full bg-[#183f32]/85 px-2.5 py-1 text-[11px] text-[#fcfaf5] shadow-soft sm:inline-flex">
-          <Layers className="h-3 w-3" />
-          {selectedRegion
-            ? `已聚焦 ${selectedRegion} · 显示 ${displayedCities.length} 个城市节点`
-            : scope === "china"
-              ? "点击任意省份下钻查看城市分布"
-              : "点击任意国家下钻查看城市分布"}
-        </span>
-      </div>
-
-      {/* Bottom-right Zoom & Reset Controls */}
+      {/* Minimalist Floating Map Controls */}
       <div className="absolute bottom-3.5 right-3.5 flex flex-col gap-1.5">
         <button
           type="button"
           onClick={() => adjustZoom(1.4)}
-          title="放大地图"
-          aria-label="放大地图"
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#d5ddd7] bg-[#fcfaf5]/95 text-ink shadow-soft transition hover:border-forest hover:text-forest"
+          title="放大"
+          aria-label="放大"
+          className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#e3ddd0] bg-[#fffdf9]/95 text-ink-muted shadow-sm transition hover:border-forest hover:text-forest"
         >
           <Plus className="h-4 w-4" />
         </button>
         <button
           type="button"
-          onClick={() => adjustZoom(0.72)}
-          title="缩小地图"
-          aria-label="缩小地图"
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#d5ddd7] bg-[#fcfaf5]/95 text-ink shadow-soft transition hover:border-forest hover:text-forest"
+          onClick={() => adjustZoom(0.7)}
+          title="缩小"
+          aria-label="缩小"
+          className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#e3ddd0] bg-[#fffdf9]/95 text-ink-muted shadow-sm transition hover:border-forest hover:text-forest"
         >
           <Minus className="h-4 w-4" />
         </button>
         <button
           type="button"
-          onClick={resetCamera}
-          title="复位全图"
-          aria-label="复位全图"
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#d5ddd7] bg-[#fcfaf5]/95 text-ink shadow-soft transition hover:border-terracotta hover:text-terracotta"
+          onClick={focusWorld}
+          title="查看全球"
+          aria-label="查看全球"
+          className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#e3ddd0] bg-[#fffdf9]/95 text-ink-muted shadow-sm transition hover:border-forest hover:text-forest"
         >
-          <RotateCcw className="h-4 w-4" />
+          <Globe2 className="h-4 w-4" />
         </button>
-        <div className="rounded-lg bg-[#fcfaf5]/90 px-1.5 py-0.5 text-center text-[10px] font-medium text-ink-muted">
-          {Math.round(zoomLevel * 100)}%
-        </div>
+        <button
+          type="button"
+          onClick={resetToChina}
+          title="回到中国视角"
+          aria-label="回到中国视角"
+          className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#e3ddd0] bg-[#fffdf9]/95 text-ink-muted shadow-sm transition hover:border-terracotta hover:text-terracotta"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+        </button>
       </div>
 
-      {/* Loading / Error Overlay */}
       {(!mapReady || mapError) && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#f6f2e8]/80 backdrop-blur-sm">
-          <div className="rounded-2xl border border-[#d6ded8] bg-paper-card px-5 py-3 text-sm text-ink-muted shadow-soft">
-            {mapError ? "地图矢量边界加载失败，请刷新重试。" : "正在加载高清矢量省界底图…"}
+        <div className="absolute inset-0 flex items-center justify-center bg-[#f6f5f0]/80 backdrop-blur-sm">
+          <div className="rounded-2xl border border-[#e3ddd0] bg-[#fffdf9] px-5 py-3 text-xs text-ink-muted shadow-sm">
+            {mapError ? "底图加载失败，请刷新重试。" : "正在加载地图…"}
           </div>
         </div>
       )}

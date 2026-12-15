@@ -113,7 +113,7 @@ async def map_regions(
 
 @router.get("/map/overview", response_model=MapOverviewResponse)
 async def map_overview(
-    scope: str = Query(default="china", pattern="^(china|world)$"),
+    scope: str = Query(default="all", pattern="^(all|china|world)$"),
     cuisine: str = Query(default="", max_length=64),
     max_minutes: int | None = Query(default=None, ge=1, le=600),
     min_score: float | None = Query(default=None, ge=0, le=100),
@@ -133,7 +133,8 @@ async def map_overview(
 
 @router.get("/map/dishes", response_model=MapDishesResponse)
 async def map_dishes(
-    scope: str = Query(default="china", pattern="^(china|world)$"),
+    scope: str = Query(default="all", pattern="^(all|china|world)$"),
+    region: str = Query(default="", max_length=64),
     country: str = Query(default="", max_length=64),
     province: str = Query(default="", max_length=64),
     city: str = Query(default="", max_length=64),
@@ -150,6 +151,7 @@ async def map_dishes(
     service = RecipeService(db, cache)
     return await service.get_map_dishes(
         scope=scope,
+        region=region,
         country=country,
         province=province,
         city=city,

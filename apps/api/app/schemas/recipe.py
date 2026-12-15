@@ -136,7 +136,7 @@ class MapCityBubble(BaseModel):
 
 
 class MapOverviewResponse(BaseModel):
-    scope: Literal["china", "world"]
+    scope: Literal["all", "china", "world"]
     total_dishes: int
     total_regions: int
     total_cities: int

@@ -147,7 +147,7 @@ export interface MapCityBubble {
 }
 
 export interface MapOverviewResponse {
-  scope: "china" | "world";
+  scope: "all" | "china" | "world";
   total_dishes: number;
   total_regions: number;
   total_cities: number;
