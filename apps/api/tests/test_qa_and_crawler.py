@@ -183,14 +183,14 @@ async def test_expired_domestic_tunnel_auto_fails_over_to_direct_and_mihomo() ->
 
     cache = CacheAndRateLimitService(None)
     settings = Settings(
-        crawl_proxy_domestic="http://expired:pass@124.236.71.226:16018",
+        crawl_proxy_domestic="http://expired:pass@198.51.100.10:16018",
         crawl_proxy_overseas="http://127.0.0.1:7890",
     )
     crawler = CrawlerService(None, cache, settings)  # type: ignore[arg-type]
 
     # Initially domestic uses tunnel -> direct -> Mihomo
     first = await crawler._get_proxy_candidates("www.douguo.com")
-    assert first == ["http://expired:pass@124.236.71.226:16018", None, "http://127.0.0.1:7890"]
+    assert first == ["http://expired:pass@198.51.100.10:16018", None, "http://127.0.0.1:7890"]
 
     # After 2 tunnel errors (e.g. expired 407/502), auto-skip expired tunnel immediately
     await crawler._mark_domestic_tunnel_failure()
