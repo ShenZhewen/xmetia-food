@@ -288,15 +288,15 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                 </div>
               </div>
 
-              {/* Bilibili-inspired Minimalist Reaction Bar: Thumbs Up · Favorite Star · Thumbs Down */}
-              <div className="flex items-center gap-7 pt-2">
+              {/* Bilibili-inspired Centered Reaction Bar in Lower-Middle */}
+              <div className="mx-auto grid w-full max-w-[280px] grid-cols-3 items-start justify-items-center pt-6 pb-1">
                 <button
                   type="button"
                   disabled={voting}
                   aria-label="赞"
                   aria-pressed={userVote === "up"}
                   onClick={() => handleVote("up")}
-                  className={`group inline-flex items-center gap-2 rounded-full px-3 py-2 transition-all duration-200 active:scale-90 ${
+                  className={`group flex flex-col items-center gap-1 transition-all duration-200 active:scale-90 ${
                     userVote === "up"
                       ? "text-[#fb7299]"
                       : "text-[#61666d] hover:text-[#fb7299]"
@@ -310,16 +310,14 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                     }`}
                   >
                     <ThumbsUp
-                      className={`h-7 w-7 transition-transform duration-200 group-hover:scale-110 ${
+                      className={`h-6 w-6 transition-transform duration-200 group-hover:scale-110 ${
                         userVote === "up" ? "fill-current" : ""
                       }`}
                     />
                   </span>
-                  {likesCount > 0 && (
-                    <span className="text-sm font-semibold tabular-nums">
-                      {likesCount}
-                    </span>
-                  )}
+                  <span className="h-4 text-xs font-semibold tabular-nums">
+                    {likesCount > 0 ? likesCount : ""}
+                  </span>
                 </button>
 
                 <button
@@ -327,7 +325,7 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                   aria-label="收藏"
                   aria-pressed={favorited}
                   onClick={handleToggleFavorite}
-                  className={`group inline-flex items-center gap-2 rounded-full px-3 py-2 transition-all duration-200 active:scale-90 ${
+                  className={`group flex flex-col items-center gap-1 transition-all duration-200 active:scale-90 ${
                     favorited
                       ? "text-[#f5a623]"
                       : "text-[#61666d] hover:text-[#f5a623]"
@@ -341,11 +339,12 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                     }`}
                   >
                     <Star
-                      className={`h-7 w-7 transition-transform duration-200 group-hover:scale-110 ${
+                      className={`h-6 w-6 transition-transform duration-200 group-hover:scale-110 ${
                         favorited ? "fill-current" : ""
                       }`}
                     />
                   </span>
+                  <span className="h-4 text-xs font-semibold tabular-nums" />
                 </button>
 
                 <button
@@ -354,7 +353,7 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                   aria-label="踩"
                   aria-pressed={userVote === "down"}
                   onClick={() => handleVote("down")}
-                  className={`group inline-flex items-center gap-2 rounded-full px-3 py-2 transition-all duration-200 active:scale-90 ${
+                  className={`group flex flex-col items-center gap-1 transition-all duration-200 active:scale-90 ${
                     userVote === "down"
                       ? "text-ink"
                       : "text-[#61666d] hover:text-ink"
@@ -368,16 +367,14 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
                     }`}
                   >
                     <ThumbsDown
-                      className={`h-7 w-7 transition-transform duration-200 group-hover:scale-110 ${
+                      className={`h-6 w-6 transition-transform duration-200 group-hover:scale-110 ${
                         userVote === "down" ? "fill-current" : ""
                       }`}
                     />
                   </span>
-                  {dislikesCount > 0 && (
-                    <span className="text-sm font-semibold tabular-nums">
-                      {dislikesCount}
-                    </span>
-                  )}
+                  <span className="h-4 text-xs font-semibold tabular-nums">
+                    {dislikesCount > 0 ? dislikesCount : ""}
+                  </span>
                 </button>
               </div>
             </div>

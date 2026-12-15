@@ -357,15 +357,15 @@ export function FlavorAtlasChart({
         geoRegionsConfig.push({
           name: prov,
           itemStyle: {
-            areaColor: "#ebd4c5",
-            borderColor: "#c96b52",
+            areaColor: "#d89b79",
+            borderColor: "#a84c32",
             borderWidth: 1.5,
-            shadowColor: "rgba(201, 107, 82, 0.16)",
+            shadowColor: "rgba(168, 76, 50, 0.18)",
             shadowBlur: 10,
           },
           label: {
             show: true,
-            color: "#8c3f2b",
+            color: "#fffdf9",
             fontSize: 11,
             fontWeight: 600,
           },
@@ -374,13 +374,13 @@ export function FlavorAtlasChart({
         geoRegionsConfig.push({
           name: prov,
           itemStyle: {
-            ...(hasData ? {} : { areaColor: "#f6f3eb" }),
-            borderColor: "#cfc6b5",
+            ...(hasData ? {} : { areaColor: "#f9f6ef" }),
+            borderColor: "#d8cebe",
             borderWidth: 0.9,
           },
           label: {
             show: !selectedRegion,
-            color: "#5f6e66",
+            color: "#6e6255",
             fontSize: 10,
             formatter: () => CHINA_PROVINCE_SHORT[prov] || prov,
           },
@@ -396,8 +396,8 @@ export function FlavorAtlasChart({
         geoRegionsConfig.push({
           name: feat.name,
           itemStyle: {
-            areaColor: hasCity ? "#e6cab8" : "#f2e4d8",
-            borderColor: "#cf8c76",
+            areaColor: hasCity ? "#dda483" : "#f0dfd1",
+            borderColor: "#c57c5e",
             borderWidth: 0.9,
           },
         });
@@ -525,12 +525,12 @@ export function FlavorAtlasChart({
         type: "piecewise",
         seriesIndex: 0,
         pieces: [
-          { min: 350, color: "#93b9a1" },
-          { min: 120, max: 349, color: "#b0ceb9" },
-          { min: 40, max: 119, color: "#c9dfd0" },
-          { min: 10, max: 39, color: "#dfece2" },
-          { min: 1, max: 9, color: "#eef4ef" },
-          { max: 0, color: "#f4f1ea" },
+          { min: 350, color: "#c9966f" },
+          { min: 120, max: 349, color: "#d7b08a" },
+          { min: 40, max: 119, color: "#e2c8a8" },
+          { min: 10, max: 39, color: "#ecdcc6" },
+          { min: 1, max: 9, color: "#f4ece0" },
+          { max: 0, color: "#faf8f3" },
         ],
       },
       geo: {
@@ -540,14 +540,14 @@ export function FlavorAtlasChart({
         zoom: cameraTarget.zoom,
         scaleLimit: { min: 1, max: 14 },
         itemStyle: {
-          areaColor: "#f4f1ea",
-          borderColor: "#dfd8ca",
+          areaColor: "#faf8f3",
+          borderColor: "#e4ddd0",
           borderWidth: 0.55,
         },
         emphasis: {
           itemStyle: {
-            areaColor: "#f1e4d4",
-            borderColor: "#cc8168",
+            areaColor: "#e8c4a6",
+            borderColor: "#b86b4b",
             borderWidth: 1.1,
           },
           label: {
@@ -672,7 +672,7 @@ export function FlavorAtlasChart({
   }, [onResetSelection]);
 
   return (
-    <div className="relative h-[56vh] min-h-[440px] w-full overflow-hidden rounded-2xl border border-[#e3ddd0] bg-gradient-to-br from-[#f3f6f7] via-[#f6f6f2] to-[#f8f5ee] lg:h-[calc(100vh-205px)] lg:min-h-[580px]">
+    <div className="relative h-[56vh] min-h-[440px] w-full overflow-hidden rounded-2xl border border-[#e3ddd0] bg-gradient-to-br from-[#f7f5f0] via-[#f5f2eb] to-[#f1ece2] lg:h-[calc(100vh-205px)] lg:min-h-[580px]">
       <div ref={containerRef} className="h-full w-full" />
 
       {(selectedRegion || selectedCity) && (

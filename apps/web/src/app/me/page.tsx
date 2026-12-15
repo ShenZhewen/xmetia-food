@@ -21,10 +21,18 @@ interface ShoppingList {
   items: { id: string; ingredient_name: string; amount_text: string; category: string }[];
 }
 
+const CN_PHONE_RE = /^1[3-9]\d{9}$/;
+
+function maskPhone(phone: string): string {
+  if (phone.length === 11) return `${phone.slice(0, 3)}****${phone.slice(7)}`;
+  return phone;
+}
+
 export default function MePage() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("");
+  const [account, setAccount] = useState("");
+  const [phoneError, setPhoneError] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState("");
@@ -50,15 +58,38 @@ export default function MePage() {
     loadProfile();
   }, []);
 
+  function validateAccountInput(val: string, tab: "login" | "register"): string {
+    const trimmed = val.trim();
+    if (!trimmed) return "";
+    if (tab === "register") {
+      return CN_PHONE_RE.test(trimmed) ? "" : "请输入正确的 11 位中国大陆手机号";
+    }
+    // Login allows 11-digit phone or admin email
+    if (trimmed.includes("@")) return "";
+    return CN_PHONE_RE.test(trimmed) ? "" : "请输入正确的 11 位手机号（或邮箱）";
+  }
+
   async function handleAuth(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    const trimmed = account.trim();
+    const validationMsg = validateAccountInput(trimmed, authTab);
+    if (validationMsg) {
+      setPhoneError(validationMsg);
+      return;
+    }
+    setPhoneError("");
+
     try {
       const endpoint = authTab === "login" ? "/auth/login" : "/auth/register";
       const body =
         authTab === "login"
-          ? { email, password }
-          : { email, password, display_name: displayName || email.split("@")[0] };
+          ? { account: trimmed, password }
+          : {
+              phone: trimmed,
+              password,
+              display_name: displayName.trim() || `厨友${trimmed.slice(-4)}`,
+            };
       await apiFetch(endpoint, { method: "POST", body: JSON.stringify(body) });
       await loadProfile();
     } catch (err) {
@@ -80,21 +111,29 @@ export default function MePage() {
           <div className="flex gap-2 border-b border-[#ebe3d3] pb-4">
             <button
               type="button"
-              onClick={() => setAuthTab("login")}
+              onClick={() => {
+                setAuthTab("login");
+                setPhoneError("");
+                setError("");
+              }}
               className={`rounded-full px-4 py-1.5 text-sm ${
                 authTab === "login" ? "bg-forest text-paper" : "text-ink-muted"
               }`}
             >
-              邮箱登录
+              手机号登录
             </button>
             <button
               type="button"
-              onClick={() => setAuthTab("register")}
+              onClick={() => {
+                setAuthTab("register");
+                setPhoneError("");
+                setError("");
+              }}
               className={`rounded-full px-4 py-1.5 text-sm ${
                 authTab === "register" ? "bg-forest text-paper" : "text-ink-muted"
               }`}
             >
-              注册账号
+              手机号注册
             </button>
           </div>
 
@@ -107,19 +146,42 @@ export default function MePage() {
                   required
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="给自己起个好听的昵称"
                   className="mt-1 w-full rounded-xl border border-[#d8cebc] bg-paper px-3.5 py-2.5 text-sm outline-none focus:border-forest"
                 />
               </div>
             )}
             <div>
-              <label className="block text-xs text-ink-muted">邮箱</label>
+              <label className="block text-xs text-ink-muted">
+                {authTab === "register" ? "手机号" : "手机号（或邮箱）"}
+              </label>
               <input
-                type="email"
+                type={authTab === "register" ? "tel" : "text"}
+                inputMode={authTab === "register" ? "numeric" : "text"}
+                maxLength={authTab === "register" ? 11 : 120}
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#d8cebc] bg-paper px-3.5 py-2.5 text-sm outline-none focus:border-forest"
+                value={account}
+                onChange={(e) => {
+                  const next =
+                    authTab === "register"
+                      ? e.target.value.replace(/\D/g, "").slice(0, 11)
+                      : e.target.value;
+                  setAccount(next);
+                  if (phoneError) setPhoneError(validateAccountInput(next, authTab));
+                }}
+                onBlur={() => setPhoneError(validateAccountInput(account, authTab))}
+                placeholder={
+                  authTab === "register" ? "请输入 11 位中国大陆手机号" : "请输入手机号"
+                }
+                className={`mt-1 w-full rounded-xl border bg-paper px-3.5 py-2.5 text-sm outline-none ${
+                  phoneError
+                    ? "border-terracotta focus:border-terracotta"
+                    : "border-[#d8cebc] focus:border-forest"
+                }`}
               />
+              {phoneError && (
+                <p className="mt-1 text-xs text-terracotta">{phoneError}</p>
+              )}
             </div>
             <div>
               <label className="block text-xs text-ink-muted">密码（至少 8 位）</label>
@@ -148,7 +210,9 @@ export default function MePage() {
         <div>
           <p className="text-xs text-forest">角色：{user.role}</p>
           <h1 className="font-serif text-2xl font-bold text-ink">{user.display_name}</h1>
-          <p className="text-xs text-ink-muted">{user.email}</p>
+          <p className="text-xs text-ink-muted">
+            {user.phone ? maskPhone(user.phone) : user.email}
+          </p>
         </div>
         <button type="button" onClick={handleLogout} className="btn-quiet">
           退出登录

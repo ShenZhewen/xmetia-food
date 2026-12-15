@@ -48,6 +48,7 @@ def _to_profile(user: User) -> UserProfile:
     return UserProfile(
         id=user.id,
         email=user.email,
+        phone=user.phone,
         display_name=user.display_name,
         role=user.role,
         status=user.status,
@@ -69,7 +70,8 @@ async def register(
     settings: Settings = Depends(get_settings),
 ) -> AuthResponse:
     service = AuthService(db, settings)
-    user, access_token, expires_in, raw_refresh = await service.register_email(
+    user, access_token, expires_in, raw_refresh = await service.register_account(
+        phone=payload.phone,
         email=payload.email,
         password=payload.password,
         display_name=payload.display_name,
@@ -93,8 +95,8 @@ async def login(
     settings: Settings = Depends(get_settings),
 ) -> AuthResponse:
     service = AuthService(db, settings)
-    user, access_token, expires_in, raw_refresh = await service.login_email(
-        email=payload.email,
+    user, access_token, expires_in, raw_refresh = await service.login_account(
+        account=payload.account or "",
         password=payload.password,
         user_agent=request.headers.get("User-Agent"),
         ip_address=client_ip(request),

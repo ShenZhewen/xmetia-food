@@ -266,3 +266,26 @@ async def test_recipe_multi_tags_and_thumb_votes(client: AsyncClient) -> None:
     )
     assert v3.status_code == 200
     assert v3.json() == {"likes_count": 0, "dislikes_count": 0, "user_vote": "none"}
+
+
+@pytest.mark.asyncio
+async def test_phone_register_and_login(client: AsyncClient) -> None:
+    bad = await client.post(
+        "/api/v1/auth/register",
+        json={"phone": "12345", "password": "Password123!", "display_name": "测试"},
+    )
+    assert bad.status_code == 422
+
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={"phone": "13800138000", "password": "Password123!", "display_name": "小厨"},
+    )
+    assert reg.status_code == 201
+    assert reg.json()["user"]["phone"] == "13800138000"
+
+    login = await client.post(
+        "/api/v1/auth/login",
+        json={"account": "13800138000", "password": "Password123!"},
+    )
+    assert login.status_code == 200
+    assert login.json()["user"]["display_name"] == "小厨"

@@ -189,6 +189,7 @@ export interface MapDishesResponse {
 export interface UserProfile {
   id: string;
   email: string;
+  phone?: string | null;
   display_name: string;
   role: "user" | "editor" | "admin";
   status: string;

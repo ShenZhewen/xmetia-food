@@ -36,6 +36,7 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, OptimisticLockMixin, Base):
     )
 
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
+    phone: Mapped[str | None] = mapped_column(String(32), nullable=True, unique=True, index=True)
     password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     display_name: Mapped[str] = mapped_column(String(80), nullable=False)
     avatar_media_id: Mapped[uuid.UUID | None] = mapped_column(

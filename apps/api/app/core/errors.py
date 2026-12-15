@@ -54,12 +54,23 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_validation_error(
         _request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        safe_errors = []
+        first_msg = "请求参数校验失败"
+        for err in exc.errors():
+            item = dict(err)
+            if isinstance(item.get("ctx"), dict):
+                item["ctx"] = {k: str(v) for k, v in item["ctx"].items()}
+            safe_errors.append(item)
+        if safe_errors and isinstance(safe_errors[0].get("msg"), str):
+            raw_msg = safe_errors[0]["msg"]
+            if raw_msg.startswith("Value error, "):
+                first_msg = raw_msg.removeprefix("Value error, ")
         return JSONResponse(
             status_code=422,
             content=error_payload(
                 "VALIDATION_ERROR",
-                "请求参数校验失败",
-                {"errors": exc.errors()},
+                first_msg,
+                {"errors": safe_errors},
             ),
         )
 

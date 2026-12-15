@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -25,22 +25,35 @@ class AuthService:
         self.db = db
         self.settings = settings or get_settings()
 
-    async def register_email(
+    async def register_account(
         self,
         *,
-        email: str,
+        phone: str | None = None,
+        email: str | None = None,
         password: str,
         display_name: str,
         user_agent: str | None = None,
         ip_address: str | None = None,
     ) -> tuple[User, str, int, str]:
-        normalized_email = email.strip().lower()
-        existing = await self.db.execute(select(User).where(User.email == normalized_email))
-        if existing.scalar_one_or_none() is not None:
+        clean_phone = (phone or "").strip() or None
+        normalized_email = (email or "").strip().lower() if email else ""
+
+        if clean_phone:
+            existing_phone = await self.db.execute(
+                select(User).where(User.phone == clean_phone)
+            )
+            if existing_phone.scalar_one_or_none() is not None:
+                raise AppError("PHONE_EXISTS", "该手机号已注册，请直接登录", status_code=409)
+            if not normalized_email:
+                normalized_email = f"{clean_phone}@phone.xmetai-food.cn"
+
+        existing_email = await self.db.execute(select(User).where(User.email == normalized_email))
+        if existing_email.scalar_one_or_none() is not None:
             raise AppError("EMAIL_EXISTS", "该邮箱已注册，请直接登录", status_code=409)
 
         user = User(
             email=normalized_email,
+            phone=clean_phone,
             password_hash=hash_password(password),
             display_name=display_name.strip(),
             role="user",
@@ -52,8 +65,8 @@ class AuthService:
 
         identity = UserIdentity(
             user_id=user.id,
-            provider="email",
-            provider_uid=normalized_email,
+            provider="phone" if clean_phone else "email",
+            provider_uid=clean_phone or normalized_email,
             meta={},
         )
         default_collection = UserCollection(
@@ -70,21 +83,25 @@ class AuthService:
         await self.db.refresh(user)
         return user, access_token, expires_in, raw_refresh
 
-    async def login_email(
+    async def login_account(
         self,
         *,
-        email: str,
+        account: str,
         password: str,
         user_agent: str | None = None,
         ip_address: str | None = None,
     ) -> tuple[User, str, int, str]:
-        normalized_email = email.strip().lower()
+        ident = account.strip()
+        ident_lower = ident.lower()
         result = await self.db.execute(
-            select(User).where(User.email == normalized_email, User.deleted_at.is_(None))
+            select(User).where(
+                or_(User.phone == ident, User.email == ident_lower),
+                User.deleted_at.is_(None),
+            )
         )
         user = result.scalar_one_or_none()
         if user is None or not user.password_hash or not verify_password(password, user.password_hash):
-            raise AppError("INVALID_CREDENTIALS", "邮箱或密码不正确", status_code=401)
+            raise AppError("INVALID_CREDENTIALS", "手机号/邮箱或密码不正确", status_code=401)
         if user.status != "active":
             raise AppError("ACCOUNT_INACTIVE", "账号已被暂停或禁用", status_code=403)
 
