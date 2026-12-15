@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Coffee } from "lucide-react";
 import { DonateModal } from "@/components/DonateModal";
 import { apiFetch } from "@/lib/api";
@@ -18,6 +18,18 @@ export function SiteHeader() {
   const pathname = usePathname();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [donateOpen, setDonateOpen] = useState(false);
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function openHover() {
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    setHoverOpen(true);
+  }
+
+  function scheduleCloseHover() {
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = setTimeout(() => setHoverOpen(false), 160);
+  }
 
   useEffect(() => {
     apiFetch<UserProfile>("/auth/me")
@@ -63,15 +75,60 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setDonateOpen(true)}
-            title="请作者喝杯咖啡"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#e3d7c3] bg-[#faf4ea] px-3 py-1.5 text-xs font-medium text-terracotta transition hover:border-terracotta/50 hover:bg-[#f6ead9]"
+          <div
+            className="relative"
+            onMouseEnter={openHover}
+            onMouseLeave={scheduleCloseHover}
           >
-            <Coffee className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">请喝咖啡</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setHoverOpen(false);
+                setDonateOpen(true);
+              }}
+              title="请作者喝杯咖啡"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#e3d7c3] bg-[#faf4ea] px-3 py-1.5 text-xs font-medium text-terracotta transition hover:border-terracotta/50 hover:bg-[#f6ead9]"
+            >
+              <Coffee className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">请喝咖啡</span>
+            </button>
+
+            {/* Desktop Hover Popover: instant side-by-side dual QR codes */}
+            {hoverOpen && (
+              <div className="absolute right-0 top-full z-50 mt-2 hidden w-[368px] rounded-2xl border border-[#e5dccb] bg-[#fcfaf5] p-4 shadow-xl md:block">
+                <p className="text-center font-serif text-sm font-bold text-ink">
+                  请作者喝杯咖啡 ☕
+                </p>
+                <p className="mt-0.5 text-center text-[11px] text-ink-muted">
+                  无广告免费开放，感谢支持服务器与 AI 质检
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div className="flex flex-col items-center rounded-xl border border-[#e6decb] bg-white p-2">
+                    <span className="mb-1.5 text-[11px] font-semibold text-[#1b8a48]">
+                      微信支付
+                    </span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/donate/wechat.jpg"
+                      alt="微信支付收款码"
+                      className="block h-auto w-full rounded-lg object-contain"
+                    />
+                  </div>
+                  <div className="flex flex-col items-center rounded-xl border border-[#e6decb] bg-white p-2">
+                    <span className="mb-1.5 text-[11px] font-semibold text-[#1677ff]">
+                      支付宝
+                    </span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/donate/alipay.jpg"
+                      alt="支付宝收款码"
+                      className="block h-auto w-full rounded-lg object-contain"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
           {user && (user.role === "admin" || user.role === "editor") && (
             <Link
               href="/admin"
