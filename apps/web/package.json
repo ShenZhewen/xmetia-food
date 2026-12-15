@@ -12,6 +12,7 @@
     "gen:api": "openapi-typescript http://127.0.0.1:8000/openapi.json -o src/lib/generated/openapi.d.ts"
   },
   "dependencies": {
+    "echarts": "^6.1.0",
     "lucide-react": "^0.468.0",
     "next": "^15.1.6",
     "react": "^19.0.0",

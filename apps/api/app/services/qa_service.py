@@ -25,6 +25,7 @@ from app.services.ingredient_catalog import (
     lookup_ingredient_spec,
     strip_ingredient_modifiers,
 )
+from app.services.region_catalog import normalize_region
 
 logger = logging.getLogger("xmetai.qa")
 
@@ -87,7 +88,7 @@ QA_SYSTEM_PROMPT = """你是中式菜谱的资深质检编辑，负责把菜谱�
    - **禁止只写「适量/少许」**，给出合理精确数值（quantity + unit）；仅当单位是克/毫升时才在 household_ref 里给生活参照（如「约1瓷勺」「约2个500ml矿泉水瓶盖」）；**如果是「个/根/颗/瓣/片/块」等本身直观的单位，household_ref 必须填 null，不要硬写废话（如不要给 3个鸡蛋 写「约1个普通鸡蛋」）**。
 3. **改写每一步的措辞**：动词开头、短句、每步不超过 85 字，专业词首次出现加括号解释，且每步必须包含至少一个具体数字。
 4. **补全火候、时长与判据**：火力档只能是 小火/中小火/中火/中大火/大火 或 null；时长写秒数区间并给出可观察判据。
-5. **补充失败提示、安全提示与风味地域**：给出具体省份或文化风味片区（如 江南/川渝/岭南/齐鲁/东北/华北），**绝不要写“全国流传”**。
+5. **补充失败提示、安全提示与风味地域**：中国菜必须给出标准省级行政区全称（如 北京市/上海市/浙江省/四川省/广东省/香港特别行政区 等，不要把「江南/华北/川渝」写成 province，可写在 note 里）和代表城市；国外菜 province 填标准中文国家名（如 英国/意大利/日本/泰国），**绝不要写“全国流传”**。
 6. **给出 4 维客观评分（0-100）**：clarity、completeness、safety、authenticity。
 
 严格禁止（防幻觉红线）：
@@ -137,11 +138,11 @@ QA_USER_TEMPLATE = """请对以下菜谱执行全维度 AI 审查与规范化，
   ],
   "time_minutes": 20,
   "region": {{
-    "province": "江南 或 具体省份（不要写全国）",
-    "city": "代表城市或风味片区（不要写全国流传）",
+    "province": "标准省级行政区全称（如 浙江省/上海市/四川省）或外国中文国家名（如 意大利/日本）",
+    "city": "代表城市名（如 杭州/上海/成都/博洛尼亚，不要写全国流传）",
     "latitude": 30.27,
     "longitude": 120.15,
-    "note": "一句话地域风味考据"
+    "note": "一句话地域风味考据（可注明江南/川渝/岭南等文化风味）"
   }},
   "failure_hints": ["防翻车提示1", "防翻车提示2"],
   "scores": {{
@@ -576,12 +577,16 @@ class AiQaService:
                         and -90 <= lat <= 90
                         and -180 <= lng <= 180
                     ) and (dish.geo_precision in ("pending", "national") or "全国" in dish.city):
-                        dish.province = prov[:64]
-                        dish.city = city[:64]
-                        dish.latitude = float(lat)
-                        dish.longitude = float(lng)
-                        dish.geo_precision = "province"
-                        dish.geo_note = str(reg.get("note") or "")[:300]
+                        norm = normalize_region(prov, city, float(lat), float(lng))
+                        dish.province = norm.province[:64]
+                        dish.city = norm.city[:64]
+                        dish.latitude = float(norm.latitude if norm.latitude is not None else lat)
+                        dish.longitude = float(norm.longitude if norm.longitude is not None else lng)
+                        dish.geo_precision = "city" if norm.city else "province"
+                        raw_note = str(reg.get("note") or "").strip()
+                        if norm.cultural_region and norm.cultural_region not in raw_note:
+                            raw_note = f"{norm.cultural_region}风味 · {raw_note}" if raw_note else f"{norm.cultural_region}风味"
+                        dish.geo_note = raw_note[:300]
 
         self.db.add(
             RecipeReviewRun(

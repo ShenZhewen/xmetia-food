@@ -112,6 +112,69 @@ class MapRegionsResponse(BaseModel):
     total_mapped_dishes: int
 
 
+class MapRegionAggregate(BaseModel):
+    name: str
+    dish_count: int
+    city_count: int
+    top_cuisines: list[str] = Field(default_factory=list)
+    sample_dishes: list[str] = Field(default_factory=list)
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+class MapCityBubble(BaseModel):
+    id: str
+    country: str
+    province: str
+    city: str
+    latitude: float
+    longitude: float
+    dish_count: int
+    top_cuisines: list[str] = Field(default_factory=list)
+    cultural_tags: list[str] = Field(default_factory=list)
+    sample_dishes: list[str] = Field(default_factory=list)
+
+
+class MapOverviewResponse(BaseModel):
+    scope: Literal["china", "world"]
+    total_dishes: int
+    total_regions: int
+    total_cities: int
+    regions: list[MapRegionAggregate]
+    cities: list[MapCityBubble]
+    available_cuisines: list[str] = Field(default_factory=list)
+
+
+class MapDishCardOut(BaseModel):
+    dish_id: uuid.UUID
+    dish_slug: str
+    name: str
+    cuisine: str
+    summary: str
+    primary_recipe_slug: str
+    cover_url: str | None = None
+    icon: str
+    time_minutes: int
+    difficulty: str = "简单"
+    review_score: float = 0.0
+    variant_count: int
+    country: str = "中国"
+    province: str = ""
+    city: str = ""
+    cultural_region: str = ""
+    geo_note: str = ""
+
+
+class MapDishesResponse(BaseModel):
+    items: list[MapDishCardOut]
+    total: int
+    page: int
+    page_size: int
+    region_title: str = ""
+    region_subtitle: str = ""
+    top_cuisines: list[str] = Field(default_factory=list)
+
+
 class AdminReviewRequest(BaseModel):
     verdict: Literal["approve", "reject", "merge", "needs_revision"]
     review_score: float = Field(ge=0, le=100)

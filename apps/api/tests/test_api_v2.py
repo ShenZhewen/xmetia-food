@@ -210,3 +210,24 @@ async def test_game_levels_run_and_admin_review(client: AsyncClient) -> None:
     )
     assert job.status_code == 201
     assert job.json()["status"] == "queued"
+
+
+@pytest.mark.asyncio
+async def test_map_overview_and_dishes(client: AsyncClient) -> None:
+    overview = await client.get("/api/v1/map/overview", params={"scope": "china"})
+    assert overview.status_code == 200
+    body = overview.json()
+    assert body["scope"] == "china"
+    assert body["total_dishes"] >= 1
+    assert isinstance(body["regions"], list)
+    assert isinstance(body["cities"], list)
+
+    dishes = await client.get(
+        "/api/v1/map/dishes",
+        params={"scope": "china", "page": 1, "page_size": 10},
+    )
+    assert dishes.status_code == 200
+    dishes_body = dishes.json()
+    assert dishes_body["total"] >= 1
+    assert len(dishes_body["items"]) >= 1
+    assert "cover_url" in dishes_body["items"][0]

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal
 from typing import Any
 
@@ -31,7 +31,12 @@ from app.schemas.recipe import (
     AdminReviewRequest,
     IngredientItemOut,
     LocationOut,
+    MapCityBubble,
+    MapDishCardOut,
+    MapDishesResponse,
     MapDishItem,
+    MapOverviewResponse,
+    MapRegionAggregate,
     MapRegionMarker,
     MapRegionsResponse,
     RecipeCardOut,
@@ -39,6 +44,7 @@ from app.schemas.recipe import (
     StepItemOut,
     VariantSummaryOut,
 )
+from app.services.region_catalog import PROVINCE_DEFAULT_COORDS, normalize_region
 
 
 def _build_location(dish: Dish) -> LocationOut | None:
@@ -365,6 +371,345 @@ class RecipeService:
         response = MapRegionsResponse(markers=markers, total_mapped_dishes=total_mapped)
         await self.cache.set_json("map:regions", response.model_dump(mode="json"), ttl_seconds=300)
         return response
+
+    async def _load_mapped_dish_entries(
+        self,
+        *,
+        scope: str = "china",
+        cuisine: str = "",
+        max_minutes: int | None = None,
+        min_score: float | None = None,
+        q: str = "",
+    ) -> list[dict[str, Any]]:
+        stmt = (
+            select(Dish)
+            .where(
+                Dish.status == "published",
+                Dish.deleted_at.is_(None),
+                Dish.geo_precision != "pending",
+                Dish.latitude.is_not(None),
+                Dish.longitude.is_not(None),
+            )
+            .options(selectinload(Dish.recipes))
+            .order_by(Dish.canonical_name.asc())
+        )
+        dishes = (await self.db.execute(stmt)).scalars().all()
+        keyword = q.strip().lower()
+        cuisine_filter = cuisine.strip()
+
+        entries: list[dict[str, Any]] = []
+        for dish in dishes:
+            published_variants = sorted(
+                [r for r in dish.recipes if r.status == "published" and r.deleted_at is None],
+                key=lambda r: (
+                    r.published_rank or 99,
+                    0 if r.cover_media_id else 1,
+                    -float(r.review_score or 0),
+                    str(r.id),
+                ),
+            )
+            if not published_variants:
+                continue
+            primary = published_variants[0]
+            norm = normalize_region(
+                dish.province,
+                dish.city,
+                float(dish.latitude) if dish.latitude is not None else None,
+                float(dish.longitude) if dish.longitude is not None else None,
+            )
+            if scope == "china" and not norm.is_china:
+                continue
+            if norm.latitude is None or norm.longitude is None:
+                continue
+
+            dish_cuisine = (dish.cuisine or primary.cuisine or "家常菜").strip()
+            time_minutes = int(primary.time_minutes or 30)
+            review_score = float(primary.review_score or 0.0)
+
+            if cuisine_filter and dish_cuisine != cuisine_filter:
+                continue
+            if max_minutes is not None and time_minutes > max_minutes:
+                continue
+            if min_score is not None and review_score < min_score:
+                continue
+            if keyword:
+                haystack = " ".join(
+                    [
+                        dish.canonical_name,
+                        dish.summary or "",
+                        primary.summary or "",
+                        dish_cuisine,
+                        norm.country,
+                        norm.province,
+                        norm.city,
+                        norm.cultural_region,
+                        dish.geo_note or "",
+                    ]
+                ).lower()
+                if keyword not in haystack:
+                    continue
+
+            entries.append(
+                {
+                    "dish": dish,
+                    "primary": primary,
+                    "variant_count": len(published_variants),
+                    "norm": norm,
+                    "cuisine": dish_cuisine,
+                    "time_minutes": time_minutes,
+                    "review_score": review_score,
+                }
+            )
+        return entries
+
+    async def get_map_overview(
+        self,
+        *,
+        scope: str = "china",
+        cuisine: str = "",
+        max_minutes: int | None = None,
+        min_score: float | None = None,
+        q: str = "",
+    ) -> MapOverviewResponse:
+        norm_scope = "world" if scope == "world" else "china"
+        cache_key = (
+            f"map:overview:v1:{norm_scope}:{cuisine.strip()}:{max_minutes or ''}:"
+            f"{min_score or ''}:{q.strip().lower()}"
+        )
+        cached = await self.cache.get_json(cache_key)
+        if cached is not None:
+            return MapOverviewResponse.model_validate(cached)
+
+        entries = await self._load_mapped_dish_entries(
+            scope=norm_scope,
+            cuisine=cuisine,
+            max_minutes=max_minutes,
+            min_score=min_score,
+            q=q,
+        )
+
+        cuisine_counter: Counter[str] = Counter()
+        region_groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        city_groups: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
+
+        for entry in entries:
+            norm = entry["norm"]
+            cuisine_counter[entry["cuisine"]] += 1
+            region_key = norm.province if norm_scope == "china" else norm.country
+            region_groups[region_key].append(entry)
+            city_groups[(norm.country, norm.province, norm.city)].append(entry)
+
+        regions: list[MapRegionAggregate] = []
+        for region_name, group in sorted(
+            region_groups.items(), key=lambda kv: (-len(kv[1]), kv[0])
+        ):
+            c_counts = Counter(item["cuisine"] for item in group)
+            city_set = {item["norm"].city for item in group}
+            sorted_dishes = sorted(
+                group,
+                key=lambda item: (
+                    0 if item["primary"].cover_media_id else 1,
+                    -item["review_score"],
+                    item["dish"].canonical_name,
+                ),
+            )
+            if region_name in PROVINCE_DEFAULT_COORDS:
+                lat, lon, _ = PROVINCE_DEFAULT_COORDS[region_name]
+            else:
+                lat = round(
+                    sum(float(item["norm"].latitude) for item in group) / len(group), 4
+                )
+                lon = round(
+                    sum(float(item["norm"].longitude) for item in group) / len(group), 4
+                )
+            regions.append(
+                MapRegionAggregate(
+                    name=region_name,
+                    dish_count=len(group),
+                    city_count=len(city_set),
+                    top_cuisines=[c for c, _ in c_counts.most_common(4)],
+                    sample_dishes=[item["dish"].canonical_name for item in sorted_dishes[:4]],
+                    latitude=lat,
+                    longitude=lon,
+                )
+            )
+
+        cities: list[MapCityBubble] = []
+        for (country, province, city), group in sorted(
+            city_groups.items(), key=lambda kv: (-len(kv[1]), kv[0])
+        ):
+            c_counts = Counter(item["cuisine"] for item in group)
+            cultural_tags = sorted(
+                {item["norm"].cultural_region for item in group if item["norm"].cultural_region}
+            )
+            sorted_dishes = sorted(
+                group,
+                key=lambda item: (
+                    0 if item["primary"].cover_media_id else 1,
+                    -item["review_score"],
+                    item["dish"].canonical_name,
+                ),
+            )
+            lat = round(sum(float(item["norm"].latitude) for item in group) / len(group), 4)
+            lon = round(sum(float(item["norm"].longitude) for item in group) / len(group), 4)
+            cities.append(
+                MapCityBubble(
+                    id=f"{country}:{province}:{city}",
+                    country=country,
+                    province=province,
+                    city=city,
+                    latitude=lat,
+                    longitude=lon,
+                    dish_count=len(group),
+                    top_cuisines=[c for c, _ in c_counts.most_common(3)],
+                    cultural_tags=cultural_tags[:3],
+                    sample_dishes=[item["dish"].canonical_name for item in sorted_dishes[:3]],
+                )
+            )
+
+        response = MapOverviewResponse(
+            scope=norm_scope,  # type: ignore[arg-type]
+            total_dishes=len(entries),
+            total_regions=len(regions),
+            total_cities=len(cities),
+            regions=regions,
+            cities=cities,
+            available_cuisines=[c for c, _ in cuisine_counter.most_common(18)],
+        )
+        await self.cache.set_json(cache_key, response.model_dump(mode="json"), ttl_seconds=180)
+        return response
+
+    async def get_map_dishes(
+        self,
+        *,
+        scope: str = "china",
+        country: str = "",
+        province: str = "",
+        city: str = "",
+        cuisine: str = "",
+        max_minutes: int | None = None,
+        min_score: float | None = None,
+        q: str = "",
+        sort: str = "score",
+        page: int = 1,
+        page_size: int = 16,
+    ) -> MapDishesResponse:
+        norm_scope = "world" if scope == "world" else "china"
+        entries = await self._load_mapped_dish_entries(
+            scope=norm_scope,
+            cuisine=cuisine,
+            max_minutes=max_minutes,
+            min_score=min_score,
+            q=q,
+        )
+
+        country_f = country.strip()
+        province_f = province.strip()
+        city_f = city.strip()
+
+        filtered: list[dict[str, Any]] = []
+        for entry in entries:
+            norm = entry["norm"]
+            if country_f and norm.country != country_f:
+                continue
+            if province_f and norm.province != province_f:
+                continue
+            if city_f and norm.city != city_f:
+                continue
+            filtered.append(entry)
+
+        if sort == "time":
+            filtered.sort(
+                key=lambda item: (
+                    item["time_minutes"],
+                    0 if item["primary"].cover_media_id else 1,
+                    -item["review_score"],
+                )
+            )
+        elif sort == "variants":
+            filtered.sort(
+                key=lambda item: (
+                    -item["variant_count"],
+                    0 if item["primary"].cover_media_id else 1,
+                    -item["review_score"],
+                )
+            )
+        else:
+            filtered.sort(
+                key=lambda item: (
+                    0 if item["primary"].cover_media_id else 1,
+                    -item["review_score"],
+                    -item["variant_count"],
+                    item["dish"].canonical_name,
+                )
+            )
+
+        total = len(filtered)
+        c_counts = Counter(item["cuisine"] for item in filtered)
+        top_cuisines = [c for c, _ in c_counts.most_common(6)]
+
+        start = (page - 1) * page_size
+        page_slice = filtered[start : start + page_size]
+
+        media_ids = [
+            item["primary"].cover_media_id
+            for item in page_slice
+            if item["primary"].cover_media_id
+        ]
+        media_map = await self._load_media_urls(media_ids)
+
+        cards: list[MapDishCardOut] = []
+        for item in page_slice:
+            dish = item["dish"]
+            primary = item["primary"]
+            norm = item["norm"]
+            cards.append(
+                MapDishCardOut(
+                    dish_id=dish.id,
+                    dish_slug=dish.slug,
+                    name=dish.canonical_name,
+                    cuisine=item["cuisine"],
+                    summary=dish.summary or primary.summary,
+                    primary_recipe_slug=primary.slug,
+                    cover_url=media_map.get(primary.cover_media_id)
+                    if primary.cover_media_id
+                    else None,
+                    icon=primary.icon,
+                    time_minutes=item["time_minutes"],
+                    difficulty=primary.difficulty,
+                    review_score=round(item["review_score"], 1),
+                    variant_count=item["variant_count"],
+                    country=norm.country,
+                    province=norm.province,
+                    city=norm.city,
+                    cultural_region=norm.cultural_region,
+                    geo_note=dish.geo_note or "",
+                )
+            )
+
+        if city_f and province_f and city_f != province_f.rstrip("市省"):
+            region_title = f"{province_f} · {city_f}"
+        elif province_f:
+            region_title = province_f
+        elif country_f:
+            region_title = country_f
+        else:
+            region_title = "中国风味全览" if norm_scope == "china" else "世界风味全览"
+
+        region_subtitle = (
+            f"收录 {total} 道已考据地域菜品"
+            + (f" · 代表风味：{' / '.join(top_cuisines[:3])}" if top_cuisines else "")
+        )
+
+        return MapDishesResponse(
+            items=cards,
+            total=total,
+            page=page,
+            page_size=page_size,
+            region_title=region_title,
+            region_subtitle=region_subtitle,
+            top_cuisines=top_cuisines,
+        )
 
     async def get_stats(self) -> StatsResponse:
         cached = await self.cache.get_json("stats:overview")

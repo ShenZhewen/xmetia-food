@@ -123,6 +123,69 @@ export interface MapRegionsResponse {
   total_mapped_dishes: number;
 }
 
+export interface MapRegionAggregate {
+  name: string;
+  dish_count: number;
+  city_count: number;
+  top_cuisines: string[];
+  sample_dishes: string[];
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface MapCityBubble {
+  id: string;
+  country: string;
+  province: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+  dish_count: number;
+  top_cuisines: string[];
+  cultural_tags: string[];
+  sample_dishes: string[];
+}
+
+export interface MapOverviewResponse {
+  scope: "china" | "world";
+  total_dishes: number;
+  total_regions: number;
+  total_cities: number;
+  regions: MapRegionAggregate[];
+  cities: MapCityBubble[];
+  available_cuisines: string[];
+}
+
+export interface MapDishCardOut {
+  dish_id: string;
+  dish_slug: string;
+  name: string;
+  cuisine: string;
+  summary: string;
+  primary_recipe_slug: string;
+  cover_url: string | null;
+  icon: string;
+  time_minutes: number;
+  difficulty: string;
+  review_score: number;
+  variant_count: number;
+  country: string;
+  province: string;
+  city: string;
+  cultural_region: string;
+  geo_note: string;
+}
+
+export interface MapDishesResponse {
+  items: MapDishCardOut[];
+  total: number;
+  page: number;
+  page_size: number;
+  region_title: string;
+  region_subtitle: string;
+  top_cuisines: string[];
+}
+
 export interface UserProfile {
   id: string;
   email: string;

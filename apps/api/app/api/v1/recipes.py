@@ -8,7 +8,13 @@ from app.core.redis_client import CacheAndRateLimitService, get_cache_service
 from app.db.session import get_db
 from app.models.auth import User
 from app.schemas.common import PaginatedResponse, StatsResponse
-from app.schemas.recipe import MapRegionsResponse, RecipeCardOut, RecipeDetailOut
+from app.schemas.recipe import (
+    MapDishesResponse,
+    MapOverviewResponse,
+    MapRegionsResponse,
+    RecipeCardOut,
+    RecipeDetailOut,
+)
 from app.services.recipe_service import RecipeService
 
 router = APIRouter(tags=["recipes"])
@@ -68,6 +74,58 @@ async def map_regions(
 ) -> MapRegionsResponse:
     service = RecipeService(db, cache)
     return await service.get_map_regions()
+
+
+@router.get("/map/overview", response_model=MapOverviewResponse)
+async def map_overview(
+    scope: str = Query(default="china", pattern="^(china|world)$"),
+    cuisine: str = Query(default="", max_length=64),
+    max_minutes: int | None = Query(default=None, ge=1, le=600),
+    min_score: float | None = Query(default=None, ge=0, le=100),
+    q: str = Query(default="", max_length=120),
+    db: AsyncSession = Depends(get_db),
+    cache: CacheAndRateLimitService = Depends(get_cache_service),
+) -> MapOverviewResponse:
+    service = RecipeService(db, cache)
+    return await service.get_map_overview(
+        scope=scope,
+        cuisine=cuisine,
+        max_minutes=max_minutes,
+        min_score=min_score,
+        q=q,
+    )
+
+
+@router.get("/map/dishes", response_model=MapDishesResponse)
+async def map_dishes(
+    scope: str = Query(default="china", pattern="^(china|world)$"),
+    country: str = Query(default="", max_length=64),
+    province: str = Query(default="", max_length=64),
+    city: str = Query(default="", max_length=64),
+    cuisine: str = Query(default="", max_length=64),
+    max_minutes: int | None = Query(default=None, ge=1, le=600),
+    min_score: float | None = Query(default=None, ge=0, le=100),
+    q: str = Query(default="", max_length=120),
+    sort: str = Query(default="score", pattern="^(score|time|variants)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=16, ge=1, le=48),
+    db: AsyncSession = Depends(get_db),
+    cache: CacheAndRateLimitService = Depends(get_cache_service),
+) -> MapDishesResponse:
+    service = RecipeService(db, cache)
+    return await service.get_map_dishes(
+        scope=scope,
+        country=country,
+        province=province,
+        city=city,
+        cuisine=cuisine,
+        max_minutes=max_minutes,
+        min_score=min_score,
+        q=q,
+        sort=sort,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.get("/stats", response_model=StatsResponse)
