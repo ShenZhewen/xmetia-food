@@ -7,11 +7,9 @@ import { apiFetch } from "@/lib/api";
 import type { UserProfile } from "@/lib/types";
 
 const NAV_ITEMS = [
-  { href: "/", label: "首页" },
-  { href: "/recipes", label: "全部菜谱" },
+  { href: "/", label: "全部菜谱" },
   { href: "/map", label: "风味地图" },
   { href: "/assistant", label: "AI 助手" },
-  { href: "/game", label: "做菜小游戏" },
 ];
 
 export function SiteHeader() {
@@ -42,7 +40,9 @@ export function SiteHeader() {
         <nav className="hidden items-center gap-1 md:flex" aria-label="主导航">
           {NAV_ITEMS.map((item) => {
             const active =
-              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+              item.href === "/"
+                ? pathname === "/" || pathname.startsWith("/recipes")
+                : pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
@@ -80,7 +80,9 @@ export function SiteHeader() {
       <nav className="flex gap-1 overflow-x-auto border-t border-[#ece4d5] px-4 py-2 md:hidden">
         {NAV_ITEMS.map((item) => {
           const active =
-            item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            item.href === "/"
+              ? pathname === "/" || pathname.startsWith("/recipes")
+              : pathname.startsWith(item.href);
           return (
             <Link
               key={item.href}

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { RecipeDetail } from "@/lib/types";
 
@@ -87,11 +88,68 @@ function formatDynamicRef(
   return rawNote;
 }
 
+function getOrCreateVoterClientId(): string {
+  if (typeof window === "undefined") return "";
+  const key = "xmetai-food-v2-voter";
+  let token = localStorage.getItem(key);
+  if (!token) {
+    token =
+      window.crypto?.randomUUID?.() ||
+      `voter-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    localStorage.setItem(key, token);
+  }
+  return token;
+}
+
 export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
   const [servings, setServings] = useState(recipe.servings || 2);
   const [favorited, setFavorited] = useState(recipe.is_favorited);
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState("");
+  const [likesCount, setLikesCount] = useState(0);
+  const [dislikesCount, setDislikesCount] = useState(0);
+  const [userVote, setUserVote] = useState<"up" | "down" | "none">("none");
+  const [voting, setVoting] = useState(false);
+
+  useEffect(() => {
+    const clientId = getOrCreateVoterClientId();
+    const qs = clientId ? `?client_id=${encodeURIComponent(clientId)}` : "";
+    apiFetch<{
+      likes_count: number;
+      dislikes_count: number;
+      user_vote: "up" | "down" | "none";
+    }>(`/recipes/${recipe.id}/votes${qs}`)
+      .then((res) => {
+        setLikesCount(res.likes_count);
+        setDislikesCount(res.dislikes_count);
+        setUserVote(res.user_vote);
+      })
+      .catch(() => {});
+  }, [recipe.id]);
+
+  async function handleVote(target: "up" | "down") {
+    if (voting) return;
+    const nextVote: "up" | "down" | "none" = userVote === target ? "none" : target;
+    setVoting(true);
+    try {
+      const clientId = getOrCreateVoterClientId();
+      const res = await apiFetch<{
+        likes_count: number;
+        dislikes_count: number;
+        user_vote: "up" | "down" | "none";
+      }>(`/recipes/${recipe.id}/vote`, {
+        method: "POST",
+        body: JSON.stringify({ vote: nextVote, client_id: clientId }),
+      });
+      setLikesCount(res.likes_count);
+      setDislikesCount(res.dislikes_count);
+      setUserVote(res.user_vote);
+    } catch {
+      // ignore transient network errors
+    } finally {
+      setVoting(false);
+    }
+  }
 
   const scale = servings / Math.max(1, recipe.servings || 2);
 
@@ -142,7 +200,7 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href="/recipes" className="text-sm font-medium text-forest hover:underline">
+        <Link href="/" className="text-sm font-medium text-forest hover:underline">
           ← 返回全部菜谱
         </Link>
         <div className="flex items-center gap-2">
@@ -234,7 +292,57 @@ export function RecipeDetailClient({ recipe }: { recipe: RecipeDetail }) {
               </div>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#ece4d5] pt-4">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#ece4d5] pt-4">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  disabled={voting}
+                  aria-label="赞"
+                  aria-pressed={userVote === "up"}
+                  onClick={() => handleVote("up")}
+                  className={`group inline-flex h-14 min-w-[64px] items-center justify-center gap-2 rounded-2xl border px-5 transition active:scale-95 ${
+                    userVote === "up"
+                      ? "border-forest bg-forest text-paper shadow-soft"
+                      : "border-[#d8cebc] bg-paper text-ink-muted hover:border-forest hover:text-forest"
+                  }`}
+                >
+                  <ThumbsUp
+                    className={`h-7 w-7 transition-transform group-hover:scale-110 ${
+                      userVote === "up" ? "fill-current" : ""
+                    }`}
+                  />
+                  {likesCount > 0 && (
+                    <span className="text-base font-semibold tabular-nums">
+                      {likesCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={voting}
+                  aria-label="踩"
+                  aria-pressed={userVote === "down"}
+                  onClick={() => handleVote("down")}
+                  className={`group inline-flex h-14 min-w-[64px] items-center justify-center gap-2 rounded-2xl border px-5 transition active:scale-95 ${
+                    userVote === "down"
+                      ? "border-terracotta bg-terracotta text-paper shadow-soft"
+                      : "border-[#d8cebc] bg-paper text-ink-muted hover:border-terracotta hover:text-terracotta"
+                  }`}
+                >
+                  <ThumbsDown
+                    className={`h-7 w-7 transition-transform group-hover:scale-110 ${
+                      userVote === "down" ? "fill-current" : ""
+                    }`}
+                  />
+                  {dislikesCount > 0 && (
+                    <span className="text-base font-semibold tabular-nums">
+                      {dislikesCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-xs text-ink-muted">按人数换算用量：</span>
                 <button

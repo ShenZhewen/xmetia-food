@@ -24,7 +24,7 @@ from app.models.recipe import (
     RecipeTag,
     Tag,
 )
-from app.models.user_features import GameLevel, RecipeRating, UserFavorite
+from app.models.user_features import GameLevel, RecipeRating, RecipeVote, UserFavorite
 from app.schemas.common import PaginatedResponse, StatsResponse
 from app.schemas.recipe import (
     AdminDishGeoUpdate,
@@ -41,6 +41,7 @@ from app.schemas.recipe import (
     MapRegionsResponse,
     RecipeCardOut,
     RecipeDetailOut,
+    RecipeVoteSummaryOut,
     StepItemOut,
     VariantSummaryOut,
 )
@@ -73,6 +74,7 @@ class RecipeService:
         q: str = "",
         ingredients: list[str] | None = None,
         tag: str = "",
+        tags: list[str] | None = None,
         cuisine: str = "",
         difficulty: str = "",
         max_minutes: int | None = None,
@@ -100,11 +102,12 @@ class RecipeService:
         if city.strip():
             filters.append(Dish.city == city.strip())
 
-        if tag.strip():
+        clean_tags = [t.strip() for t in ([tag] + list(tags or [])) if t and t.strip()]
+        if clean_tags:
             tag_subq = (
                 select(RecipeTag.recipe_id)
                 .join(Tag, Tag.id == RecipeTag.tag_id)
-                .where(Tag.name == tag.strip())
+                .where(Tag.name.in_(clean_tags))
             )
             filters.append(Recipe.id.in_(tag_subq))
 
@@ -302,6 +305,102 @@ class RecipeService:
         if user is not None:
             detail.is_favorited = await self._is_favorited(user.id, detail.id)
         return detail
+
+    async def get_recipe_votes(
+        self,
+        recipe_id: uuid.UUID,
+        *,
+        user: User | None = None,
+        client_id: str = "",
+    ) -> RecipeVoteSummaryOut:
+        voter_key = (
+            f"user:{user.id}"
+            if user is not None
+            else (f"anon:{client_id.strip()[:96]}" if client_id.strip() else "")
+        )
+        rows = (
+            await self.db.execute(
+                select(RecipeVote.vote, func.count(RecipeVote.id))
+                .where(RecipeVote.recipe_id == recipe_id)
+                .group_by(RecipeVote.vote)
+            )
+        ).all()
+        likes = 0
+        dislikes = 0
+        for vote_val, cnt in rows:
+            if vote_val == 1:
+                likes = int(cnt)
+            elif vote_val == -1:
+                dislikes = int(cnt)
+
+        user_vote: str = "none"
+        if voter_key:
+            existing = (
+                await self.db.execute(
+                    select(RecipeVote.vote).where(
+                        RecipeVote.recipe_id == recipe_id,
+                        RecipeVote.voter_key == voter_key,
+                    )
+                )
+            ).scalar_one_or_none()
+            if existing == 1:
+                user_vote = "up"
+            elif existing == -1:
+                user_vote = "down"
+
+        return RecipeVoteSummaryOut(
+            likes_count=likes,
+            dislikes_count=dislikes,
+            user_vote=user_vote,  # type: ignore[arg-type]
+        )
+
+    async def cast_recipe_vote(
+        self,
+        recipe_id: uuid.UUID,
+        *,
+        vote: str,
+        user: User | None = None,
+        client_id: str = "",
+    ) -> RecipeVoteSummaryOut:
+        recipe = (
+            await self.db.execute(
+                select(Recipe.id).where(Recipe.id == recipe_id, Recipe.deleted_at.is_(None))
+            )
+        ).scalar_one_or_none()
+        if recipe is None:
+            raise AppError("RECIPE_NOT_FOUND", "未找到该菜谱", status_code=404)
+
+        voter_key = (
+            f"user:{user.id}"
+            if user is not None
+            else f"anon:{(client_id.strip() or 'guest')[:96]}"
+        )
+        existing = (
+            await self.db.execute(
+                select(RecipeVote).where(
+                    RecipeVote.recipe_id == recipe_id,
+                    RecipeVote.voter_key == voter_key,
+                )
+            )
+        ).scalar_one_or_none()
+
+        if vote == "none":
+            if existing is not None:
+                await self.db.delete(existing)
+        else:
+            vote_int = 1 if vote == "up" else -1
+            if existing is not None:
+                existing.vote = vote_int
+            else:
+                self.db.add(
+                    RecipeVote(
+                        recipe_id=recipe_id,
+                        voter_key=voter_key,
+                        vote=vote_int,
+                    )
+                )
+        await self.db.commit()
+        return await self.get_recipe_votes(recipe_id, user=user, client_id=client_id)
 
     async def get_map_regions(self) -> MapRegionsResponse:
         cached = await self.cache.get_json("map:regions")

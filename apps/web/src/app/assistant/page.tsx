@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiFetch, streamChat } from "@/lib/api";
+import { MarkdownMessage } from "@/components/MarkdownMessage";
 import type { RecipeCard } from "@/lib/types";
 
 interface UiMessage {
@@ -165,7 +166,15 @@ export default function AssistantPage() {
                       ))}
                     </div>
                   )}
-                  <p className="whitespace-pre-wrap">{msg.content || (streaming ? "思考中…" : "")}</p>
+                  {msg.role === "assistant" ? (
+                    msg.content ? (
+                      <MarkdownMessage content={msg.content} />
+                    ) : (
+                      <p className="text-ink-muted">{streaming ? "思考中…" : ""}</p>
+                    )
+                  ) : (
+                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                  )}
                 </div>
 
                 {msg.recipes && msg.recipes.length > 0 && (

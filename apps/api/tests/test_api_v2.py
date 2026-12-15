@@ -231,3 +231,38 @@ async def test_map_overview_and_dishes(client: AsyncClient) -> None:
     assert dishes_body["total"] >= 1
     assert len(dishes_body["items"]) >= 1
     assert "cover_url" in dishes_body["items"][0]
+
+
+@pytest.mark.asyncio
+async def test_recipe_multi_tags_and_thumb_votes(client: AsyncClient) -> None:
+    listing = await client.get("/api/v1/recipes", params={"page_size": 5})
+    assert listing.status_code == 200
+    items = listing.json()["items"]
+    assert len(items) >= 1
+    recipe_id = items[0]["id"]
+
+    # Multi-tag filter query parameter
+    multi = await client.get("/api/v1/recipes", params=[("tags", "家常菜"), ("tags", "快手")])
+    assert multi.status_code == 200
+
+    # Thumb up -> down -> none
+    v1 = await client.post(
+        f"/api/v1/recipes/{recipe_id}/vote",
+        json={"vote": "up", "client_id": "test-browser-1"},
+    )
+    assert v1.status_code == 200
+    assert v1.json() == {"likes_count": 1, "dislikes_count": 0, "user_vote": "up"}
+
+    v2 = await client.post(
+        f"/api/v1/recipes/{recipe_id}/vote",
+        json={"vote": "down", "client_id": "test-browser-1"},
+    )
+    assert v2.status_code == 200
+    assert v2.json() == {"likes_count": 0, "dislikes_count": 1, "user_vote": "down"}
+
+    v3 = await client.post(
+        f"/api/v1/recipes/{recipe_id}/vote",
+        json={"vote": "none", "client_id": "test-browser-1"},
+    )
+    assert v3.status_code == 200
+    assert v3.json() == {"likes_count": 0, "dislikes_count": 0, "user_vote": "none"}

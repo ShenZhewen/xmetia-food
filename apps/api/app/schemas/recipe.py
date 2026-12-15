@@ -191,3 +191,14 @@ class AdminDishGeoUpdate(BaseModel):
     geo_precision: Literal["city", "province", "national"]
     geo_note: str = ""
     status: Literal["draft", "published", "archived"] = "published"
+
+
+class RecipeVoteRequest(BaseModel):
+    vote: Literal["up", "down", "none"]
+    client_id: str = Field(default="", max_length=96)
+
+
+class RecipeVoteSummaryOut(BaseModel):
+    likes_count: int = 0
+    dislikes_count: int = 0
+    user_vote: Literal["up", "down", "none"] = "none"

@@ -217,3 +217,18 @@ class UserGameBest(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
     )
+
+
+class RecipeVote(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "recipe_votes"
+    __table_args__ = (
+        CheckConstraint("vote IN (-1, 1)", name="rv_vote_val"),
+        UniqueConstraint("recipe_id", "voter_key", name="uq_recipe_vote_voter"),
+        Index("ix_recipe_votes_recipe", "recipe_id", "vote"),
+    )
+
+    recipe_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("recipes.id", ondelete="CASCADE"), nullable=False
+    )
+    voter_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    vote: Mapped[int] = mapped_column(SmallInteger, nullable=False)
